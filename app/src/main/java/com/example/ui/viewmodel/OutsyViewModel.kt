@@ -1,0 +1,605 @@
+package com.example.ui.viewmodel
+
+import android.annotation.SuppressLint
+import android.app.Application
+import android.location.Geocoder
+import android.net.Uri
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.BlockedUserEntity
+import com.example.data.local.DemoSeedData
+import com.example.data.local.UserSessionPrefs
+import com.example.data.repository.AuthResult
+import com.example.data.repository.OutsyRepository
+import com.example.domain.model.ActivityCategory
+import com.example.domain.model.ActivityGroup
+import com.example.domain.model.ActivityMember
+import com.example.domain.model.ActivityRecommendation
+import com.example.domain.model.DiscoverFilter
+import com.example.domain.model.EnergyLevel
+import com.example.domain.model.EnvironmentType
+import com.example.domain.model.ImFreeQuery
+import com.example.domain.model.JoinRequest
+import com.example.domain.model.JoinRequestStatus
+import com.example.domain.model.OutsyActivity
+import com.example.domain.model.OutsyNotification
+import com.example.domain.model.SkillLevel
+import com.example.domain.model.SocialPreference
+import com.example.domain.model.UserProfile
+import com.example.domain.recommendation.RecommendationProvider
+import com.example.domain.recommendation.RuleBasedRecommendationEngine
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import java.util.UUID
+
+data class OutsyUiState(
+    val isLoading: Boolean = false,
+    val session: UserSessionPrefs = UserSessionPrefs(),
+    val isSupabaseConfigured: Boolean = false,
+    val currentUser: UserProfile = DemoSeedData.demoCurrentUser,
+    val allProfiles: List<UserProfile> = emptyList(),
+    val activities: List<OutsyActivity> = emptyList(),
+    val savedActivityIds: Set<String> = emptySet(),
+    val members: List<ActivityMember> = emptyList(),
+    val joinRequests: List<JoinRequest> = emptyList(),
+    val notifications: List<OutsyNotification> = emptyList(),
+    val blockedUsers: List<BlockedUserEntity> = emptyList(),
+    val discoverFilter: DiscoverFilter = DiscoverFilter(),
+    val imFreeQuery: ImFreeQuery = ImFreeQuery(),
+    val recommendations: List<ActivityRecommendation> = emptyList(),
+    val activeRecommendationIndex: Int = 0,
+    val authError: String? = null,
+    val statusMessage: String? = null
+) {
+    val unreadNotificationCount: Int
+        get() = notifications.count { !it.isRead }
+
+    val blockedUserIds: Set<String>
+        get() = blockedUsers.map { it.userId }.toSet()
+
+    val visibleActivities: List<OutsyActivity>
+        get() = activities.filter { it.hostId !in blockedUserIds }
+
+    val joinedActivityIds: Set<String>
+        get() = members.filter { it.userId == currentUser.id }.map { it.activityId }.toSet()
+
+    val hostedActivities: List<OutsyActivity>
+        get() = activities.filter { it.hostId == currentUser.id }
+
+    val joinedActivities: List<OutsyActivity>
+        get() = activities.filter { it.id in joinedActivityIds && it.hostId != currentUser.id }
+
+    val savedActivities: List<OutsyActivity>
+        get() = visibleActivities.filter { it.id in savedActivityIds }
+
+    val filteredDiscoverActivities: List<OutsyActivity>
+        get() = visibleActivities.filter { act ->
+            val q = discoverFilter.query.trim()
+            val matchesQuery = q.isEmpty() ||
+                act.title.contains(q, ignoreCase = true) ||
+                act.description.contains(q, ignoreCase = true) ||
+                act.venue.contains(q, ignoreCase = true) ||
+                act.city.contains(q, ignoreCase = true) ||
+                act.category.displayName.contains(q, ignoreCase = true)
+
+            val matchesCat = discoverFilter.category == null || act.category == discoverFilter.category
+            val matchesGroup = discoverFilter.group == null || act.category.group == discoverFilter.group
+            val matchesCity = discoverFilter.city == "All Cities" ||
+                act.city.equals(discoverFilter.city, ignoreCase = true)
+            val matchesDate = discoverFilter.dateFilter == "Any Date" ||
+                act.date.equals(discoverFilter.dateFilter, ignoreCase = true)
+            val matchesBudget = discoverFilter.maxBudgetPkr == null ||
+                act.estimatedCostPkr <= discoverFilter.maxBudgetPkr
+            val matchesSkill = discoverFilter.skillLevel == null ||
+                discoverFilter.skillLevel == SkillLevel.ALL_LEVELS ||
+                act.skillLevel == discoverFilter.skillLevel ||
+                act.skillLevel == SkillLevel.ALL_LEVELS
+            val matchesEnv = when (discoverFilter.environmentType) {
+                EnvironmentType.INDOOR -> !act.isOutdoor
+                EnvironmentType.OUTDOOR -> act.isOutdoor
+                EnvironmentType.EITHER -> true
+            }
+
+            !act.isCancelled &&
+                matchesQuery && matchesCat && matchesGroup && matchesCity &&
+                matchesDate && matchesBudget && matchesSkill && matchesEnv
+        }
+}
+
+class OutsyViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = OutsyRepository(application.applicationContext)
+    private val recommendationProvider: RecommendationProvider = RuleBasedRecommendationEngine()
+
+    private val _localState = MutableStateFlow(LocalUiHolders())
+
+    private data class LocalUiHolders(
+        val isLoading: Boolean = false,
+        val discoverFilter: DiscoverFilter = DiscoverFilter(),
+        val imFreeQuery: ImFreeQuery = ImFreeQuery(),
+        val recommendations: List<ActivityRecommendation> = emptyList(),
+        val activeRecommendationIndex: Int = 0,
+        val authError: String? = null,
+        val statusMessage: String? = null
+    )
+
+    private val coreDataFlow = combine(
+        repository.sessionPrefs,
+        repository.activities,
+        repository.profiles,
+        repository.savedActivityIds,
+        repository.members
+    ) { session, activities, profiles, savedIds, members ->
+        CoreDataBundle(session, activities, profiles, savedIds, members)
+    }
+
+    private val socialDataFlow = combine(
+        repository.joinRequests,
+        repository.notifications,
+        repository.blockedUsers
+    ) { requests, notifications, blocked ->
+        SocialDataBundle(requests, notifications, blocked)
+    }
+
+    private data class CoreDataBundle(
+        val session: UserSessionPrefs,
+        val activities: List<OutsyActivity>,
+        val profiles: List<UserProfile>,
+        val savedIds: Set<String>,
+        val members: List<ActivityMember>
+    )
+
+    private data class SocialDataBundle(
+        val requests: List<JoinRequest>,
+        val notifications: List<OutsyNotification>,
+        val blocked: List<BlockedUserEntity>
+    )
+
+    val uiState: StateFlow<OutsyUiState> = combine(
+        coreDataFlow,
+        socialDataFlow,
+        _localState
+    ) { core, social, local ->
+        val currentUser = core.profiles.firstOrNull { it.id == core.session.currentUserId }
+            ?: DemoSeedData.demoCurrentUser.copy(city = core.session.selectedCity)
+
+        OutsyUiState(
+            isLoading = local.isLoading,
+            session = core.session,
+            isSupabaseConfigured = repository.isSupabaseConfigured,
+            currentUser = currentUser,
+            allProfiles = core.profiles,
+            activities = core.activities,
+            savedActivityIds = core.savedIds,
+            members = core.members,
+            joinRequests = social.requests,
+            notifications = social.notifications,
+            blockedUsers = social.blocked,
+            discoverFilter = local.discoverFilter,
+            imFreeQuery = local.imFreeQuery,
+            recommendations = local.recommendations,
+            activeRecommendationIndex = local.activeRecommendationIndex,
+            authError = local.authError,
+            statusMessage = local.statusMessage
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = OutsyUiState()
+    )
+
+    init {
+        viewModelScope.launch {
+            repository.ensureDemoDataSeeded()
+            generateRecommendations()
+        }
+    }
+
+    fun clearAuthError() {
+        _localState.update { it.copy(authError = null) }
+    }
+
+    fun clearStatusMessage() {
+        _localState.update { it.copy(statusMessage = null) }
+    }
+
+    fun enterDemoMode() {
+        viewModelScope.launch {
+            _localState.update { it.copy(isLoading = true, authError = null) }
+            repository.enterDemoMode()
+            generateRecommendations()
+            _localState.update {
+                it.copy(
+                    isLoading = false,
+                    statusMessage = "Entered Demo Mode with sample activities"
+                )
+            }
+        }
+    }
+
+    fun signIn(email: String, password: String) {
+        if (email.isBlank() || password.length < 6) {
+            _localState.update { it.copy(authError = "Enter a valid email and password (6+ chars).") }
+            return
+        }
+        viewModelScope.launch {
+            _localState.update { it.copy(isLoading = true, authError = null) }
+            when (val res = repository.signIn(email, password)) {
+                is AuthResult.Success -> _localState.update {
+                    it.copy(isLoading = false, statusMessage = "Welcome back to Outsy!")
+                }
+                is AuthResult.Error -> _localState.update {
+                    it.copy(isLoading = false, authError = res.message)
+                }
+            }
+        }
+    }
+
+    fun register(name: String, username: String, city: String, email: String, password: String) {
+        if (name.isBlank() || username.isBlank() || email.isBlank() || password.length < 6) {
+            _localState.update {
+                it.copy(authError = "Complete all fields and use a 6+ character password.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _localState.update { it.copy(isLoading = true, authError = null) }
+            when (val res = repository.register(name, username, city, email, password)) {
+                is AuthResult.Success -> {
+                    generateRecommendations()
+                    _localState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = if (res.mode.name.contains("DEMO")) {
+                                "Profile created in local Demo Mode!"
+                            } else {
+                                "Account created! Welcome to Outsy."
+                            }
+                        )
+                    }
+                }
+                is AuthResult.Error -> _localState.update {
+                    it.copy(isLoading = false, authError = res.message)
+                }
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            repository.logout()
+            _localState.update { it.copy(statusMessage = "Signed out") }
+        }
+    }
+
+    fun updateDiscoverFilter(transform: (DiscoverFilter) -> DiscoverFilter) {
+        _localState.update { it.copy(discoverFilter = transform(it.discoverFilter)) }
+    }
+
+    fun selectDiscoverCategory(category: ActivityCategory?) {
+        _localState.update {
+            it.copy(discoverFilter = it.discoverFilter.copy(category = category, group = null))
+        }
+    }
+
+    fun selectDiscoverGroup(group: ActivityGroup?) {
+        _localState.update {
+            it.copy(discoverFilter = it.discoverFilter.copy(group = group, category = null))
+        }
+    }
+
+    fun resetDiscoverFilter() {
+        _localState.update { it.copy(discoverFilter = DiscoverFilter()) }
+    }
+
+    fun updateImFreeQuery(transform: (ImFreeQuery) -> ImFreeQuery) {
+        _localState.update { it.copy(imFreeQuery = transform(it.imFreeQuery)) }
+    }
+
+    fun generateRecommendations() {
+        viewModelScope.launch {
+            val query = _localState.value.imFreeQuery
+            val pool = uiState.value.visibleActivities.ifEmpty { DemoSeedData.demoActivities }
+            val recs = recommendationProvider.recommend(query, pool)
+            _localState.update {
+                it.copy(recommendations = recs, activeRecommendationIndex = 0)
+            }
+        }
+    }
+
+    fun nextRecommendation() {
+        _localState.update { state ->
+            if (state.recommendations.isEmpty()) state
+            else state.copy(
+                activeRecommendationIndex = (state.activeRecommendationIndex + 1) % state.recommendations.size
+            )
+        }
+    }
+
+    fun toggleSaveActivity(activityId: String) {
+        viewModelScope.launch {
+            val isSaved = activityId in uiState.value.savedActivityIds
+            repository.toggleSaveActivity(activityId, isSaved)
+            _localState.update {
+                it.copy(statusMessage = if (isSaved) "Removed from saved" else "Saved to your list")
+            }
+        }
+    }
+
+    fun joinActivityInstant(activity: OutsyActivity) {
+        viewModelScope.launch {
+            repository.joinActivityInstant(activity, uiState.value.currentUser)
+            _localState.update { it.copy(statusMessage = "You joined ${activity.title}!") }
+        }
+    }
+
+    fun requestToJoin(activity: OutsyActivity, note: String) {
+        viewModelScope.launch {
+            repository.requestToJoin(activity, uiState.value.currentUser, note)
+            _localState.update { it.copy(statusMessage = "Join request sent to ${activity.hostName}") }
+        }
+    }
+
+    fun leaveActivity(activity: OutsyActivity) {
+        viewModelScope.launch {
+            repository.leaveActivity(activity, uiState.value.currentUser.id)
+            _localState.update { it.copy(statusMessage = "You left ${activity.title}") }
+        }
+    }
+
+    fun publishActivity(
+        existingId: String? = null,
+        title: String,
+        category: ActivityCategory,
+        description: String,
+        date: String,
+        time: String,
+        city: String,
+        venue: String,
+        maxParticipants: Int,
+        skillLevel: SkillLevel,
+        estimatedCostPkr: Int,
+        durationMinutes: Int,
+        energyLevel: EnergyLevel,
+        isOutdoor: Boolean,
+        imageUri: Uri?
+    ) {
+        viewModelScope.launch {
+            _localState.update { it.copy(isLoading = true) }
+            val user = uiState.value.currentUser
+            val existing = existingId?.let { id -> uiState.value.activities.firstOrNull { it.id == id } }
+            val uploadedImage = if (imageUri != null) {
+                repository.uploadImageIfRemote("activity-images", imageUri, user.id)
+            } else {
+                existing?.imageUrl
+            }
+
+            val activity = OutsyActivity(
+                id = existing?.id ?: "act_${UUID.randomUUID().toString().take(8)}",
+                title = title.trim(),
+                category = category,
+                description = description.trim(),
+                date = date.trim(),
+                time = time.trim(),
+                venue = venue.trim(),
+                city = city.trim(),
+                hostId = existing?.hostId ?: user.id,
+                hostName = existing?.hostName ?: user.name,
+                hostUsername = existing?.hostUsername ?: user.username,
+                hostAvatarUrl = existing?.hostAvatarUrl ?: user.avatarUrl,
+                maxParticipants = maxParticipants.coerceAtLeast(2),
+                currentParticipants = existing?.currentParticipants ?: 1,
+                skillLevel = skillLevel,
+                estimatedCostPkr = estimatedCostPkr.coerceAtLeast(0),
+                durationMinutes = durationMinutes.coerceAtLeast(30),
+                energyLevel = energyLevel,
+                isOutdoor = isOutdoor,
+                isSoloFriendly = maxParticipants <= 2,
+                imageUrl = uploadedImage,
+                isDemo = uiState.value.session.isDemoSession || !repository.isSupabaseConfigured,
+                isCancelled = existing?.isCancelled ?: false
+            )
+            repository.saveOrUpdateActivity(activity, isEdit = existing != null)
+            _localState.update {
+                it.copy(
+                    isLoading = false,
+                    statusMessage = if (existing != null) "Activity updated!" else "Activity published to Discover!"
+                )
+            }
+        }
+    }
+
+    fun cancelActivity(activity: OutsyActivity) {
+        viewModelScope.launch {
+            repository.cancelActivity(activity)
+            _localState.update { it.copy(statusMessage = "${activity.title} cancelled") }
+        }
+    }
+
+    fun resolveJoinRequest(request: JoinRequest, activity: OutsyActivity, accept: Boolean) {
+        viewModelScope.launch {
+            repository.resolveJoinRequest(request, activity, accept)
+            _localState.update {
+                it.copy(
+                    statusMessage = if (accept) "${request.requesterName} accepted" else "Request declined"
+                )
+            }
+        }
+    }
+
+    fun removeParticipant(activity: OutsyActivity, userId: String) {
+        viewModelScope.launch {
+            repository.removeParticipant(activity, userId)
+            _localState.update { it.copy(statusMessage = "Participant removed") }
+        }
+    }
+
+    fun updateProfile(
+        name: String,
+        username: String,
+        city: String,
+        bio: String,
+        interests: List<String>,
+        profilePublic: Boolean,
+        shareLocation: Boolean,
+        newAvatarUri: Uri? = null
+    ) {
+        viewModelScope.launch {
+            val current = uiState.value.currentUser
+            val avatarUrl = if (newAvatarUri != null) {
+                repository.uploadImageIfRemote("avatars", newAvatarUri, current.id)
+            } else {
+                current.avatarUrl
+            }
+            val updated = current.copy(
+                name = name.trim().ifBlank { current.name },
+                username = username.trim().lowercase().replace(" ", "_").ifBlank { current.username },
+                city = city.trim().ifBlank { current.city },
+                bio = bio.trim(),
+                interests = interests,
+                profilePublic = profilePublic,
+                shareLocation = shareLocation,
+                avatarUrl = avatarUrl
+            )
+            repository.updateProfile(updated)
+            _localState.update { it.copy(statusMessage = "Profile saved") }
+        }
+    }
+
+    fun setCity(city: String) {
+        viewModelScope.launch {
+            repository.setSelectedCity(city)
+            val current = uiState.value.currentUser
+            repository.updateProfile(current.copy(city = city))
+            _localState.update {
+                it.copy(
+                    imFreeQuery = it.imFreeQuery.copy(city = city),
+                    statusMessage = "City set to $city"
+                )
+            }
+        }
+    }
+
+    fun toggleDarkTheme(enabled: Boolean) {
+        viewModelScope.launch { repository.setDarkTheme(enabled) }
+    }
+
+    fun toggleShareLocation(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setShareLocation(enabled)
+            val current = uiState.value.currentUser
+            repository.updateProfile(current.copy(shareLocation = enabled))
+        }
+    }
+
+    fun markNotificationRead(id: String) {
+        viewModelScope.launch { repository.markNotificationRead(id) }
+    }
+
+    fun markAllNotificationsRead() {
+        viewModelScope.launch { repository.markAllNotificationsRead() }
+    }
+
+    fun blockUser(userId: String, userName: String) {
+        viewModelScope.launch {
+            repository.blockUser(userId, userName)
+            _localState.update { it.copy(statusMessage = "Blocked $userName") }
+        }
+    }
+
+    fun unblockUser(userId: String) {
+        viewModelScope.launch {
+            repository.unblockUser(userId)
+            _localState.update { it.copy(statusMessage = "User unblocked") }
+        }
+    }
+
+    fun submitReport(targetType: String, targetId: String, reason: String, details: String) {
+        viewModelScope.launch {
+            repository.submitReport(
+                reporterId = uiState.value.currentUser.id,
+                targetType = targetType,
+                targetId = targetId,
+                reason = reason,
+                details = details
+            )
+            _localState.update { it.copy(statusMessage = "Report submitted. Thank you for keeping Outsy safe.") }
+        }
+    }
+
+    fun submitFeedback(rating: Int, message: String) {
+        viewModelScope.launch {
+            repository.submitFeedback(uiState.value.currentUser.id, rating, message)
+            _localState.update { it.copy(statusMessage = "Thanks for your feedback!") }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun detectCityFromLocation() {
+        val context = getApplication<Application>().applicationContext
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+            .addOnSuccessListener { location ->
+                if (location == null) {
+                    _localState.update {
+                        it.copy(statusMessage = "Location unavailable right now — select your city manually.")
+                    }
+                    return@addOnSuccessListener
+                }
+                viewModelScope.launch {
+                    val cityName = resolveCityName(context, location.latitude, location.longitude)
+                    if (!cityName.isNullOrBlank()) {
+                        setCity(cityName)
+                        updateDiscoverFilter { it.copy(city = cityName) }
+                    } else {
+                        _localState.update {
+                            it.copy(statusMessage = "Detected coordinates — pick your nearest city from the list.")
+                        }
+                    }
+                }
+            }
+            .addOnFailureListener {
+                _localState.update {
+                    it.copy(statusMessage = "Could not fetch location — select city manually.")
+                }
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun resolveCityName(
+        context: android.content.Context,
+        lat: Double,
+        lon: Double
+    ): String? = withContext(Dispatchers.IO) {
+        try {
+            val geocoder = Geocoder(context, Locale.getDefault())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                var result: String? = null
+                val latch = java.util.concurrent.CountDownLatch(1)
+                geocoder.getFromLocation(lat, lon, 1) { addresses ->
+                    result = addresses.firstOrNull()?.locality ?: addresses.firstOrNull()?.adminArea
+                    latch.countDown()
+                }
+                latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                result
+            } else {
+                val addresses = geocoder.getFromLocation(lat, lon, 1)
+                addresses?.firstOrNull()?.locality ?: addresses?.firstOrNull()?.adminArea
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

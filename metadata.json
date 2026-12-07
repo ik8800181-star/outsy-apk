@@ -1,0 +1,6 @@
+{
+  "name": "Outsy",
+  "description": "Make your free time count. Activity discovery, smart I'm Free recommendations, and real-world social meetups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

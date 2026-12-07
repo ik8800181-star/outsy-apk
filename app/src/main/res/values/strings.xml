@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Outsy</string>
+    <string name="app_tagline">Make your free time count.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_im_free">I\'m Free</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_profile">Profile</string>
+    <string name="demo_mode_badge">DEMO MODE</string>
+    <string name="demo_mode_banner">Showing labeled sample activities. Connect Supabase in Secrets to publish and sync live meetups.</string>
+    <string name="im_free_cta">I\'m Free Now</string>
+    <string name="im_free_subtitle">Tell us your time, budget, and vibe — get instant plans.</string>
+    <string name="auth_welcome_title">Make your free time count.</string>
+    <string name="auth_welcome_subtitle">Discover real-world activities, meet people with your interests, and turn spare hours into great memories.</string>
+</resources>
