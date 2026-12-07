@@ -1,5 +1,4 @@
 
-
 name: Build Outsy APK
 
 on:
@@ -34,6 +33,14 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Configure Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL" > .env
+          printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY" >> .env
+
       - name: Build Outsy APK
         run: |
           chmod +x gradlew
@@ -45,3 +52,4 @@ jobs:
           name: Outsy-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
