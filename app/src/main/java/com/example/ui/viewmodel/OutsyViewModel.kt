@@ -387,7 +387,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val activity = OutsyActivity(
-                id = existing?.id ?: "act_${UUID.randomUUID().toString().take(8)}",
+                id = existing?.id ?: UUID.randomUUID().toString(),
                 title = title.trim(),
                 category = category,
                 description = description.trim(),
