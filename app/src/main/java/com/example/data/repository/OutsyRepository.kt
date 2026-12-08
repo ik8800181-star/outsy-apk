@@ -125,6 +125,45 @@ class OutsyRepository(
             )
             val body = response.body()
             if (response.isSuccessful && body?.accessToken != null && body.user != null) {
+                val bearer = "Bearer ${body.accessToken}"
+                // Dashboard-created Auth users may not have an app profile yet.
+                // Create a real profile instead of showing the local Demo Ayan fallback.
+                val profilesResponse = supabaseApi!!.getProfiles(
+                    apiKey = SupabaseConfig.supabaseAnonKey,
+                    bearer = bearer
+                )
+                if (!profilesResponse.isSuccessful) {
+                    val detail = profilesResponse.errorBody()?.string()?.take(240).orEmpty()
+                    return@withContext AuthResult.Error(
+                        "Signed in, but could not load your Outsy profile (HTTP ${profilesResponse.code()}). ${detail}"
+                    )
+                }
+                val existingProfile = profilesResponse.body().orEmpty()
+                    .firstOrNull { it.id == body.user.id }
+                if (existingProfile == null) {
+                    val accountEmail = body.user.email ?: email.trim()
+                    val baseName = accountEmail.substringBefore("@").ifBlank { "Outsy User" }
+                    val safeBase = baseName.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_')
+                        .ifBlank { "outsy_user" }.take(18)
+                    val profile = SupabaseProfileDto(
+                        id = body.user.id,
+                        name = baseName,
+                        username = "${safeBase}_${body.user.id.take(6)}",
+                        city = "Lahore",
+                        bio = "Welcome to Outsy."
+                    )
+                    val profileResponse = supabaseApi.upsertProfile(
+                        apiKey = SupabaseConfig.supabaseAnonKey,
+                        bearer = bearer,
+                        profile = profile
+                    )
+                    if (!profileResponse.isSuccessful) {
+                        val detail = profileResponse.errorBody()?.string()?.take(240).orEmpty()
+                        return@withContext AuthResult.Error(
+                            "Signed in, but could not create your Outsy profile (HTTP ${profileResponse.code()}). ${detail}"
+                        )
+                    }
+                }
                 prefs.saveSession(
                     userId = body.user.id,
                     accessToken = body.accessToken,
