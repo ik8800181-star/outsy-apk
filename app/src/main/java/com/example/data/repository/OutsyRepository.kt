@@ -133,7 +133,11 @@ class OutsyRepository(
                 syncFromSupabase()
                 AuthResult.Success(body.user.id, BackendMode.SUPABASE_LIVE)
             } else {
-                AuthResult.Error("Sign in failed (${response.code()}). Check your email and password.")
+                val detail = response.errorBody()?.string()?.take(300).orEmpty()
+                AuthResult.Error(
+                    "Sign in failed (HTTP ${response.code()}). " +
+                        detail.ifBlank { "Check the email/password and confirm the account's email in Supabase." }
+                )
             }
         } catch (e: Exception) {
             AuthResult.Error("Network error while signing in: ${e.localizedMessage ?: "Unknown error"}")
@@ -206,8 +210,17 @@ class OutsyRepository(
                 prefs.setSelectedCity(dto.city)
                 syncFromSupabase()
                 AuthResult.Success(userId, BackendMode.SUPABASE_LIVE)
+            } else if (response.isSuccessful && userId != null && token == null) {
+                AuthResult.Error(
+                    "Account created, but Supabase requires email confirmation before sign-in. " +
+                        "Open the verification email, then return to Sign In."
+                )
             } else {
-                AuthResult.Error("Registration failed (${response.code()}). Confirm email verification settings in Supabase.")
+                val detail = response.errorBody()?.string()?.take(300).orEmpty()
+                AuthResult.Error(
+                    "Registration failed (HTTP ${response.code()}). " +
+                        detail.ifBlank { "Check the entered details and Supabase Auth settings." }
+                )
             }
         } catch (e: Exception) {
             AuthResult.Error("Network error during registration: ${e.localizedMessage ?: "Unknown error"}")
