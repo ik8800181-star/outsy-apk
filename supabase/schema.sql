@@ -217,3 +217,17 @@ create policy "Authenticated users upload activity images"
 create policy "Public read access for activity images and avatars"
   on storage.objects for select to public
   using (bucket_id in ('activity-images', 'avatars'));
+
+-- ==========================================
+-- TABLE PRIVILEGES (RLS policies do not grant SQL table privileges)
+-- ==========================================
+grant usage on schema public to authenticated;
+grant select, insert, update on table public.profiles to authenticated;
+grant select on table public.categories, public.interests to authenticated;
+grant select, insert, update on table public.activities to authenticated;
+grant select, insert, delete on table public.activity_members to authenticated;
+grant select, insert, update on table public.join_requests to authenticated;
+grant select, insert, delete on table public.saved_activities to authenticated;
+grant select, insert, update on table public.notifications to authenticated;
+grant insert on table public.feedback to authenticated;
+grant insert on table public.reports to authenticated;
