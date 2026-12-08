@@ -218,7 +218,12 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("Email") },
+                        label = { Text(if (selectedTab == 0) "Email address (not username)" else "Email") },
+                        supportingText = {
+                            if (selectedTab == 0) {
+                                Text("Enter the same email address used when creating your Supabase account.")
+                            }
+                        },
                         leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,

@@ -38,9 +38,14 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -285,6 +290,95 @@ fun ImFreeScreen(
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = OutsyLime)
                         Spacer(Modifier.size(8.dp))
                         Text("Find My Best Match", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // Personal fallback: turn a free-text mood into a practical, low-friction idea.
+        item {
+            var feeling by remember { mutableStateOf("") }
+            var fallbackTitle by remember { mutableStateOf<String?>(null) }
+            var fallbackDescription by remember { mutableStateOf<String?>(null) }
+
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Nothing nearby catching your eye?", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Tell Outsy how you feel. It can suggest a simple plan even when there are no meetups to join.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = feeling,
+                        onValueChange = { feeling = it },
+                        modifier = Modifier.fillMaxWidth().testTag("im_free_feeling_input"),
+                        label = { Text("I'm bored, tired, want to move...") },
+                        placeholder = { Text("Tell us what you're in the mood for") },
+                        minLines = 2,
+                        maxLines = 3
+                    )
+                    Button(
+                        onClick = {
+                            val text = feeling.lowercase()
+                            val suggestion = when {
+                                listOf("tired", "low energy", "relax", "calm", "stress").any { it in text } ->
+                                    "Take a 10-minute reset"
+                                listOf("run", "exercise", "fitness", "energy", "active").any { it in text } ->
+                                    "Try a gentle 15-minute walk or jog"
+                                listOf("movie", "film", "watch").any { it in text } ->
+                                    "Have a movie night"
+                                listOf("friend", "people", "social", "lonely").any { it in text } ->
+                                    "Invite a friend for a short catch-up"
+                                listOf("learn", "creative", "make", "build").any { it in text } ->
+                                    "Try a 20-minute creative challenge"
+                                else -> "Try the 20-minute neighbourhood explorer"
+                            }
+                            val detail = when (suggestion) {
+                                "Take a 10-minute reset" -> "Put your phone aside, drink some water, stretch gently, and take a few slow breaths."
+                                "Try a gentle 15-minute walk or jog" -> "Choose a familiar, well-lit route, go at a comfortable pace, and turn back whenever you want."
+                                "Have a movie night" -> "Pick a film you have been meaning to watch, make a snack, and enjoy a proper break."
+                                "Invite a friend for a short catch-up" -> "Send one friend a message and suggest a call, tea, or a relaxed walk somewhere public."
+                                "Try a 20-minute creative challenge" -> "Draw, write, cook, photograph, or build something small. The goal is to start, not make it perfect."
+                                else -> "Walk a familiar route, notice five things you have never paid attention to, and return in 20 minutes."
+                            }
+                            fallbackTitle = suggestion
+                            fallbackDescription = detail
+                        },
+                        enabled = feeling.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Suggest something for me")
+                    }
+                    if (fallbackTitle != null && fallbackDescription != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("Your next small plan", style = MaterialTheme.typography.labelLarge)
+                                Text(fallbackTitle!!, style = MaterialTheme.typography.titleMedium)
+                                Text(fallbackDescription!!, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "A flexible idea from Outsy — adapt it to your comfort, time, and surroundings.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
