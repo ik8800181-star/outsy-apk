@@ -411,12 +411,24 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 isDemo = uiState.value.session.isDemoSession || !repository.isSupabaseConfigured,
                 isCancelled = existing?.isCancelled ?: false
             )
-            repository.saveOrUpdateActivity(activity, isEdit = existing != null)
+            val saveResult = repository.saveOrUpdateActivity(activity, isEdit = existing != null)
             _localState.update {
-                it.copy(
-                    isLoading = false,
-                    statusMessage = if (existing != null) "Activity updated!" else "Activity published to Discover!"
-                )
+                if (saveResult.isSuccess) {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = if (existing != null) {
+                            "Activity updated and saved."
+                        } else {
+                            "Activity published and saved to the shared feed."
+                        }
+                    )
+                } else {
+                    it.copy(
+                        isLoading = false,
+                        authError = saveResult.exceptionOrNull()?.message
+                            ?: "Could not publish activity. Please try again."
+                    )
+                }
             }
         }
     }
