@@ -322,8 +322,10 @@ class OutsyRepository(
                         isCancelled = dto.isCancelled
                     ).toEntity()
                 }
+                // A successful live fetch is authoritative, including an empty feed.
+                // Remove seeded demo rows so live accounts never mistake sample content for shared posts.
+                dao.clearDemoActivities()
                 if (remoteActivities.isNotEmpty()) {
-                    dao.clearDemoActivities()
                     dao.insertActivities(remoteActivities)
                 }
             }
