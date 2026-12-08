@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -84,6 +86,8 @@ fun DiscoverScreen(
     val context = LocalContext.current
     var showFilterSheet by remember { mutableStateOf(false) }
     var showCitySheet by remember { mutableStateOf(false) }
+    var fallbackFeeling by remember { mutableStateOf("") }
+    var fallbackIdea by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -277,6 +281,72 @@ fun DiscoverScreen(
                         onCardClick = { onOpenActivity(activity.id) },
                         onSaveClick = { onToggleSave(activity.id) }
                     )
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Nothing here for you?", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "Tell Outsy what you feel like doing and get a simple idea, even when no local meetup fits.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = fallbackFeeling,
+                            onValueChange = { fallbackFeeling = it },
+                            modifier = Modifier.fillMaxWidth().testTag("discover_fallback_input"),
+                            label = { Text("I'm bored / tired / want to move...") },
+                            minLines = 2,
+                            maxLines = 3
+                        )
+                        Button(
+                            onClick = {
+                                val feeling = fallbackFeeling.lowercase()
+                                fallbackIdea = when {
+                                    listOf("tired", "relax", "stress", "calm").any { it in feeling } ->
+                                        "Take a 10-minute reset" to "Drink some water, stretch gently, and take a quiet break."
+                                    listOf("run", "exercise", "fitness", "active").any { it in feeling } ->
+                                        "Go for a gentle walk or jog" to "Choose a familiar, well-lit route and go at a comfortable pace."
+                                    listOf("movie", "film", "watch").any { it in feeling } ->
+                                        "Plan a movie night" to "Pick a film you have wanted to see, make a snack, and relax."
+                                    listOf("friend", "social", "lonely", "people").any { it in feeling } ->
+                                        "Reach out to a friend" to "Invite someone you trust for a call, tea, or a walk in a public place."
+                                    listOf("learn", "creative", "draw", "make").any { it in feeling } ->
+                                        "Try a 20-minute creative challenge" to "Draw, write, cook, or take photos. Keep it simple and fun."
+                                    else ->
+                                        "Try a 20-minute neighbourhood explorer" to "Walk a familiar route and notice five things you usually pass by."
+                                }
+                            },
+                            enabled = fallbackFeeling.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Give me an idea")
+                        }
+                        fallbackIdea?.let { (title, detail) ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(title, style = MaterialTheme.typography.titleMedium)
+                                    Text(detail, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
