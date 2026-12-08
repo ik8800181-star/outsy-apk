@@ -312,7 +312,75 @@ class OutsyRepository(
     suspend fun saveOrUpdateActivity(activity: OutsyActivity, isEdit: Boolean): Result<OutsyActivity> =
         withContext(Dispatchers.IO) {
             val session = prefs.sessionPrefs.first()
-            val finalActivity = activity.copy(isDemo = session.isDemoSession || !isSupabaseConfigured)
+            val isLiveSession = isSupabaseConfigured && !session.isDemoSession &&
+                session.accessToken.isNotBlank()
+            val finalActivity = activity.copy(isDemo = !isLiveSession)
+
+            // A live publish must be accepted by Supabase before it is shown as published locally.
+            if (isSupabaseConfigured && !session.isDemoSession) {
+                if (session.accessToken.isBlank()) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Your session has expired. Please sign in again before publishing.")
+                    )
+                }
+                try {
+                    val dto = SupabaseActivityDto(
+                        id = finalActivity.id,
+                        title = finalActivity.title,
+                        category = finalActivity.category.name,
+                        description = finalActivity.description,
+                        activityDate = finalActivity.date,
+                        activityTime = finalActivity.time,
+                        venue = finalActivity.venue,
+                        city = finalActivity.city,
+                        hostId = finalActivity.hostId,
+                        hostName = finalActivity.hostName,
+                        hostUsername = finalActivity.hostUsername,
+                        maxParticipants = finalActivity.maxParticipants,
+                        currentParticipants = finalActivity.currentParticipants,
+                        skillLevel = finalActivity.skillLevel.name,
+                        estimatedCostPkr = finalActivity.estimatedCostPkr,
+                        durationMinutes = finalActivity.durationMinutes,
+                        energyLevel = finalActivity.energyLevel.name,
+                        isOutdoor = finalActivity.isOutdoor,
+                        isSoloFriendly = finalActivity.isSoloFriendly,
+                        imageUrl = finalActivity.imageUrl,
+                        isCancelled = finalActivity.isCancelled
+                    )
+                    val bearer = "Bearer ${session.accessToken}"
+                    val response = if (isEdit) {
+                        supabaseApi!!.updateActivity(
+                            SupabaseConfig.supabaseAnonKey,
+                            bearer,
+                            "eq.${finalActivity.id}",
+                            mapOf(
+                                "title" to dto.title,
+                                "description" to dto.description,
+                                "activity_date" to dto.activityDate,
+                                "activity_time" to dto.activityTime,
+                                "venue" to dto.venue,
+                                "city" to dto.city,
+                                "max_participants" to dto.maxParticipants,
+                                "estimated_cost_pkr" to dto.estimatedCostPkr,
+                                "is_cancelled" to dto.isCancelled
+                            )
+                        )
+                    } else {
+                        supabaseApi!!.createActivity(SupabaseConfig.supabaseAnonKey, bearer, dto)
+                    }
+                    if (!response.isSuccessful) {
+                        val detail = response.errorBody()?.string()?.take(240).orEmpty()
+                        return@withContext Result.failure(
+                            IllegalStateException("Supabase could not publish this activity (HTTP ${response.code()}). ${detail}")
+                        )
+                    }
+                } catch (e: Exception) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Could not publish to Supabase: ${e.localizedMessage ?: "network error"}")
+                    )
+                }
+            }
+
             dao.upsertActivity(finalActivity.toEntity())
             if (!isEdit) {
                 dao.upsertMember(
@@ -348,57 +416,6 @@ class OutsyRepository(
                         createdAtLabel = "Just now"
                     ).toEntity()
                 )
-            }
-
-            if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
-                try {
-                    val dto = SupabaseActivityDto(
-                        id = finalActivity.id,
-                        title = finalActivity.title,
-                        category = finalActivity.category.name,
-                        description = finalActivity.description,
-                        activityDate = finalActivity.date,
-                        activityTime = finalActivity.time,
-                        venue = finalActivity.venue,
-                        city = finalActivity.city,
-                        hostId = finalActivity.hostId,
-                        hostName = finalActivity.hostName,
-                        hostUsername = finalActivity.hostUsername,
-                        maxParticipants = finalActivity.maxParticipants,
-                        currentParticipants = finalActivity.currentParticipants,
-                        skillLevel = finalActivity.skillLevel.name,
-                        estimatedCostPkr = finalActivity.estimatedCostPkr,
-                        durationMinutes = finalActivity.durationMinutes,
-                        energyLevel = finalActivity.energyLevel.name,
-                        isOutdoor = finalActivity.isOutdoor,
-                        isSoloFriendly = finalActivity.isSoloFriendly,
-                        imageUrl = finalActivity.imageUrl,
-                        isCancelled = finalActivity.isCancelled
-                    )
-                    val bearer = "Bearer ${session.accessToken}"
-                    if (isEdit) {
-                        supabaseApi!!.updateActivity(
-                            SupabaseConfig.supabaseAnonKey,
-                            bearer,
-                            "eq.${finalActivity.id}",
-                            mapOf(
-                                "title" to dto.title,
-                                "description" to dto.description,
-                                "activity_date" to dto.activityDate,
-                                "activity_time" to dto.activityTime,
-                                "venue" to dto.venue,
-                                "city" to dto.city,
-                                "max_participants" to dto.maxParticipants,
-                                "estimated_cost_pkr" to dto.estimatedCostPkr,
-                                "is_cancelled" to dto.isCancelled
-                            )
-                        )
-                    } else {
-                        supabaseApi!!.createActivity(SupabaseConfig.supabaseAnonKey, bearer, dto)
-                    }
-                } catch (_: Exception) {
-                    // Local cache stays updated
-                }
             }
             Result.success(finalActivity)
         }
