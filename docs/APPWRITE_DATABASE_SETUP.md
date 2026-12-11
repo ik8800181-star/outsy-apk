@@ -24,8 +24,8 @@ If the Console presents different scope names, use the equivalent read/write sco
 Install Node.js 18 or newer. In a terminal:
 
 ```bash
-mkdir outs y-appwrite-setup
-cd outs y-appwrite-setup
+mkdir outsy-appwrite-setup
+cd outsy-appwrite-setup
 npm init -y
 npm install node-appwrite
 ```
