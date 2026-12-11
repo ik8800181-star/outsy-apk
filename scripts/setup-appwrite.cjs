@@ -1,0 +1,202 @@
+/**
+ * Outsy Appwrite TablesDB bootstrap.
+ *
+ * Safe to re-run: creates missing tables and columns, never deletes or overwrites data.
+ * Run locally only. Never commit .env or expose APPWRITE_API_KEY.
+ *
+ * Requires Node.js 18+ and: npm install node-appwrite
+ */
+const fs = require("node:fs");
+const path = require("node:path");
+const { Client, TablesDB } = require("node-appwrite");
+
+function loadEnvFile() {
+  const file = path.resolve(process.cwd(), ".env");
+  if (!fs.existsSync(file)) return;
+  for (const raw of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const index = line.indexOf("=");
+    if (index < 1) continue;
+    const key = line.slice(0, index).trim();
+    const value = line.slice(index + 1).trim().replace(/^["']|["']$/g, "");
+    if (!process.env[key]) process.env[key] = value;
+  }
+}
+loadEnvFile();
+
+const CONFIG = {
+  endpoint: process.env.APPWRITE_ENDPOINT || "https://sgp.cloud.appwrite.io/v1",
+  projectId: process.env.APPWRITE_PROJECT_ID || "6b1bf73000391fdad2db",
+  databaseId: process.env.APPWRITE_DATABASE_ID || "6b1bff0100392814c7eb",
+  apiKey: process.env.APPWRITE_API_KEY,
+};
+
+if (!CONFIG.apiKey) {
+  console.error("Missing APPWRITE_API_KEY. Put it in a local .env file; never commit or share it.");
+  process.exit(1);
+}
+
+const client = new Client()
+  .setEndpoint(CONFIG.endpoint)
+  .setProject(CONFIG.projectId)
+  .setKey(CONFIG.apiKey);
+const tablesDB = new TablesDB(client);
+
+// All columns are optional initially to avoid blocking existing app data.
+// Tighten required fields and permissions after the repository's data mapping is verified.
+const schemas = {
+  profiles: [
+    ["userId", "varchar", 64], ["username", "varchar", 50],
+    ["fullName", "varchar", 120], ["bio", "text"],
+    ["avatarUrl", "url"], ["xp", "integer"], ["level", "integer"],
+    ["createdAt", "datetime"], ["updatedAt", "datetime"],
+  ],
+  activities: [
+    ["creatorId", "varchar", 64], ["title", "varchar", 160],
+    ["description", "text"], ["category", "varchar", 60],
+    ["locationName", "varchar", 180], ["latitude", "float"],
+    ["longitude", "float"], ["startsAt", "datetime"],
+    ["endsAt", "datetime"], ["maxParticipants", "integer"],
+    ["participantCount", "integer"], ["budget", "float"],
+    ["status", "varchar", 30], ["imageUrl", "url"],
+    ["createdAt", "datetime"], ["updatedAt", "datetime"],
+  ],
+  friendships: [
+    ["requesterId", "varchar", 64], ["recipientId", "varchar", 64],
+    ["status", "varchar", 30], ["createdAt", "datetime"],
+    ["updatedAt", "datetime"],
+  ],
+  join_requests: [
+    ["activityId", "varchar", 64], ["requesterId", "varchar", 64],
+    ["creatorId", "varchar", 64], ["status", "varchar", 30],
+    ["message", "text"], ["createdAt", "datetime"],
+    ["updatedAt", "datetime"],
+  ],
+  notifications: [
+    ["userId", "varchar", 64], ["type", "varchar", 60],
+    ["title", "varchar", 160], ["body", "text"],
+    ["relatedId", "varchar", 64], ["isRead", "boolean"],
+    ["createdAt", "datetime"],
+  ],
+  skill_assessments: [
+    ["userId", "varchar", 64], ["skillArea", "varchar", 80],
+    ["score", "integer"], ["estimatedLevel", "varchar", 30],
+    ["answersJson", "text"], ["completedAt", "datetime"],
+  ],
+  quest_progress: [
+    ["userId", "varchar", 64], ["questId", "varchar", 100],
+    ["skillArea", "varchar", 80], ["status", "varchar", 30],
+    ["difficulty", "varchar", 30], ["score", "float"],
+    ["attemptCount", "integer"], ["startedAt", "datetime"],
+    ["completedAt", "datetime"], ["feedback", "text"],
+  ],
+  quest_submissions: [
+    ["userId", "varchar", 64], ["questId", "varchar", 100],
+    ["submissionType", "varchar", 40], ["textContent", "text"],
+    ["evidenceFileId", "varchar", 64], ["evidenceUrl", "url"],
+    ["answersJson", "text"], ["status", "varchar", 30],
+    ["score", "float"], ["evaluationJson", "text"],
+    ["submittedAt", "datetime"], ["evaluatedAt", "datetime"],
+  ],
+  team_missions: [
+    ["creatorId", "varchar", 64], ["title", "varchar", 160],
+    ["description", "text"], ["status", "varchar", 30],
+    ["startsAt", "datetime"], ["endsAt", "datetime"],
+    ["maxParticipants", "integer"], ["createdAt", "datetime"],
+  ],
+  team_mission_contributions: [
+    ["missionId", "varchar", 64], ["userId", "varchar", 64],
+    ["role", "varchar", 80], ["contribution", "text"],
+    ["evidenceFileId", "varchar", 64], ["status", "varchar", 30],
+    ["submittedAt", "datetime"],
+  ],
+};
+
+const methodFor = {
+  varchar: "createVarcharColumn",
+  text: "createTextColumn",
+  integer: "createIntegerColumn",
+  float: "createFloatColumn",
+  boolean: "createBooleanColumn",
+  datetime: "createDatetimeColumn",
+  url: "createUrlColumn",
+};
+
+async function listTables() {
+  const response = await tablesDB.listTables({ databaseId: CONFIG.databaseId });
+  return response.tables || [];
+}
+async function listColumns(tableId) {
+  const response = await tablesDB.listColumns({
+    databaseId: CONFIG.databaseId,
+    tableId,
+  });
+  return response.columns || [];
+}
+function columnDefinition([key, type, size]) {
+  const column = { key, type, required: false };
+  if (type === "varchar") column.size = size;
+  return column;
+}
+
+async function ensureTable(tableId, columns) {
+  let existing = (await listTables()).find((item) => item.$id === tableId);
+  if (!existing) {
+    console.log("Creating table:", tableId);
+    await tablesDB.createTable({
+      databaseId: CONFIG.databaseId,
+      tableId,
+      name: tableId.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      columns: columns.map(columnDefinition),
+      permissions: [],
+      rowSecurity: true,
+    });
+    console.log("  Created with", columns.length, "columns.");
+    return;
+  }
+
+  console.log("Table already exists:", tableId, "- checking columns");
+  const present = new Set((await listColumns(tableId)).map((column) => column.key));
+  for (const definition of columns) {
+    const [key, type, size] = definition;
+    if (present.has(key)) {
+      console.log("  Exists:", key);
+      continue;
+    }
+    const method = methodFor[type];
+    if (!method || typeof tablesDB[method] !== "function") {
+      throw new Error("Unsupported column type/method: " + type + " / " + method);
+    }
+    const args = {
+      databaseId: CONFIG.databaseId,
+      tableId,
+      key,
+      required: false,
+    };
+    if (type === "varchar") args.size = size;
+    console.log("  Adding column:", key, "(" + type + ")");
+    await tablesDB[method](args);
+  }
+}
+
+async function main() {
+  console.log("Outsy Appwrite schema setup");
+  console.log("Project:", CONFIG.projectId);
+  console.log("Database:", CONFIG.databaseId);
+  const tables = await listTables();
+  console.log("Existing tables:", tables.map((table) => table.$id).join(", ") || "(none)");
+  for (const [tableId, columns] of Object.entries(schemas)) {
+    await ensureTable(tableId, columns);
+  }
+  console.log("\nSchema setup requests completed.");
+  console.log("Note: new tables have row security enabled and no public permissions.");
+  console.log("Next: verify columns in Console, then configure least-privilege user permissions.");
+}
+main().catch((error) => {
+  console.error("\nSetup failed:", error.message || error);
+  if (error.code === 401 || error.code === 403) {
+    console.error("Check the API key and its scopes: tables.read, tables.write, columns.read, columns.write.");
+  }
+  process.exit(1);
+});
