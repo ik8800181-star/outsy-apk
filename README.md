@@ -22,19 +22,22 @@ Outsy is an Android activity discovery and social connection application built w
 
 ---
 
-## Supabase Backend Setup
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** and execute:
-   - `supabase/schema.sql` (creates `profiles`, `activities`, `categories`, `activity_members`, `join_requests`, `saved_activities`, `interests`, `notifications`, `feedback`, `reports`, Row Level Security policies, and `activity-images` / `avatars` storage buckets).
-   - `supabase/seed.sql` (populates categories and interests).
-3. Copy `.env.example` to `.env` (or configure keys in the **Secrets** panel in AI Studio):
-   ```properties
-   SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-   ```
-   > **Security Note:** Only use your Supabase **anon / publishable** key in the Android client. Never put your `service_role` secret in `.env` or Android code.
+## Appwrite Backend Setup (Migration in Progress)
 
----
+Outsy is being migrated from Supabase to Appwrite Cloud. The Android Appwrite SDK foundation is in place on the `migration/appwrite-backend` branch. The repository/data operations are not yet switched over; do not treat this branch as a completed live backend until the remaining migration and build verification are finished.
+
+1. Create a project at [Appwrite Cloud](https://cloud.appwrite.io).
+2. In **Project Settings**, copy the API endpoint and Project ID.
+3. Under **Platforms**, add an Android platform using this exact application ID: `com.aistudio.outsy.qkmztr`.
+4. Under **Auth**, enable Email/Password.
+5. Configure the app's secrets (copy `.env.example` to `.env`, or use the AI Studio Secrets panel):
+   ```properties
+   APPWRITE_ENDPOINT=https://YOUR_REGION.cloud.appwrite.io/v1
+   APPWRITE_PROJECT_ID=YOUR_APPWRITE_PROJECT_ID
+   ```
+6. Never put an Appwrite server API key in the Android app. Database and storage access must be controlled with Appwrite table/bucket permissions and authenticated user sessions.
+
+The Appwrite client is initialized by `AppwriteClientProvider`. The remaining migration work includes replacing Supabase authentication, profile/activity CRUD, image uploads, and realtime synchronization with Appwrite services, then running a clean Android build and multi-device tests.
 
 ## Building APKs
 
