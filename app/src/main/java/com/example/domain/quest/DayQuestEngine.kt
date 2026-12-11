@@ -109,15 +109,16 @@ class RuleBasedQuestEvaluator {
         val maximum = quest.criteria.sumOf { it.maxPoints }
         val total = scores.sumOf { it.pointsAwarded }
         val passed = maximum > 0 && total * 100 / maximum >= 70
+        val maximumById = quest.criteria.associate { it.id to it.maxPoints }
         return QuestEvaluation(
             submissionId = submission.id,
             totalScore = total,
             maxScore = maximum,
             passed = passed,
             criterionScores = scores,
-            strengths = scores.filter { it.pointsAwarded == quest.criteria.first { c -> c.id == it.criterionId }.maxPoints }
+            strengths = scores.filter { it.pointsAwarded == maximumById[it.criterionId] }
                 .map { it.feedback },
-            improvements = scores.filter { it.pointsAwarded < quest.criteria.first { c -> c.id == it.criterionId }.maxPoints }
+            improvements = scores.filter { it.pointsAwarded < (maximumById[it.criterionId] ?: 0) }
                 .map { it.feedback }
         )
     }
