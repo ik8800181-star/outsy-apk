@@ -51,6 +51,10 @@ const schemas = {
     ["fullName", "varchar", 120], ["bio", "text"],
     ["avatarUrl", "url"], ["xp", "integer"], ["level", "integer"],
     ["createdAt", "datetime"], ["updatedAt", "datetime"],
+    ["email", "varchar", 254], ["city", "varchar", 100],
+    ["interestsJson", "text"], ["shareLocation", "boolean"],
+    ["profilePublic", "boolean"], ["hostedCount", "integer"],
+    ["joinedCount", "integer"],
   ],
   activities: [
     ["creatorId", "varchar", 64], ["title", "varchar", 160],
