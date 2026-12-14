@@ -38,9 +38,15 @@ class AppwriteAuthService {
                 email = email.trim(), city = city.trim().ifBlank { "Lahore" },
                 bio = "Excited to discover activities on Outsy."
             )
+            val owner = Role.user(user.id)
             tablesDB.createRow(
                 databaseId = DATABASE_ID, tableId = PROFILES_TABLE_ID, rowId = user.id,
-                data = profileData(profile, now)
+                data = profileData(profile, now),
+                permissions = listOf(
+                    Permission.read(owner),
+                    Permission.update(owner),
+                    Permission.delete(owner)
+                )
             )
             user to profile
         }
