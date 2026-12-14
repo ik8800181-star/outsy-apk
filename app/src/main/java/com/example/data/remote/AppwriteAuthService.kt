@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /** Appwrite email authentication and owner-scoped profile persistence. */
 class AppwriteAuthService {
@@ -52,7 +53,7 @@ class AppwriteAuthService {
         val owner = Role.user(profile.id)
         tablesDB.upsertRow(
             databaseId = DATABASE_ID, tableId = PROFILES_TABLE_ID, rowId = profile.id,
-            data = profileData(profile, Instant.now().toString()),
+            data = profileData(profile, nowTimestamp()),
             permissions = listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
         )
     }
@@ -75,7 +76,7 @@ class AppwriteAuthService {
         )
     } catch (_: Exception) { null }
 
-    private fun nowTimestamp(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(Date())
+    private fun nowTimestamp(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
 
     private fun profileData(profile: UserProfile, timestamp: String): Map<String, Any?> = mapOf(
         "userId" to profile.id, "username" to profile.username, "fullName" to profile.name,
