@@ -14,7 +14,6 @@ import com.example.data.local.UserSessionPrefs
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.remote.AppwriteAuthService
-import com.example.data.remote.AppwriteActivityDto
 import com.example.data.remote.SupabaseActivityDto
 import com.example.data.remote.SupabaseActivityMemberDto
 import com.example.data.remote.SupabaseApi
