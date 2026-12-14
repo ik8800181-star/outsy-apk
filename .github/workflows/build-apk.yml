@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - migration/appwrite-backend
 
 jobs:
   build:
@@ -40,6 +41,8 @@ jobs:
         run: |
           printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL" > .env
           printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY" >> .env
+          printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\n' >> .env
+          printf 'APPWRITE_PROJECT_ID=6b1bf73000391fdad2db\n' >> .env
 
       - name: Build Outsy APK
         run: |
