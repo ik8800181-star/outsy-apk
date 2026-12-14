@@ -30,7 +30,7 @@ npm init -y
 npm install node-appwrite
 ```
 
-Copy `scripts/setup-appwrite.mjs` into this folder as `setup-appwrite.cjs`.
+Download the current `scripts/setup-appwrite.cjs` from the `migration/appwrite-backend` branch into this folder as `setup-appwrite.cjs`.
 
 Create a local file named `.env`:
 
@@ -56,6 +56,11 @@ node setup-appwrite.cjs
 - `friendships`
 - `join_requests`
 - `notifications`
+- `activity_members`
+- `saved_activities`
+- `reports`
+- `feedback`
+- `blocked_users`
 - `skill_assessments`
 - `quest_progress`
 - `quest_submissions`
