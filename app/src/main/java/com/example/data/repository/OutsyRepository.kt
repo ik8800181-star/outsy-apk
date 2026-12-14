@@ -13,6 +13,8 @@ import com.example.data.local.UserPreferencesManager
 import com.example.data.local.UserSessionPrefs
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
+import com.example.data.remote.AppwriteAuthService
+import com.example.data.remote.AppwriteActivityDto
 import com.example.data.remote.SupabaseActivityDto
 import com.example.data.remote.SupabaseActivityMemberDto
 import com.example.data.remote.SupabaseApi
@@ -53,12 +55,16 @@ class OutsyRepository(
     private val context: Context,
     private val db: OutsyDatabase = OutsyDatabase.getInstance(context),
     private val prefs: UserPreferencesManager = UserPreferencesManager(context),
-    private val supabaseApi: SupabaseApi? = SupabaseClientFactory.createApi()
+    private val supabaseApi: SupabaseApi? = SupabaseClientFactory.createApi(),
+    private val appwriteAuth: AppwriteAuthService = AppwriteAuthService()
 ) {
     private val dao = db.outsyDao()
 
     val isSupabaseConfigured: Boolean
         get() = SupabaseConfig.isConfigured && supabaseApi != null
+
+    val isAppwriteConfigured: Boolean
+        get() = appwriteAuth.isConfigured
 
     val sessionPrefs: Flow<UserSessionPrefs> = prefs.sessionPrefs
 
@@ -113,111 +119,48 @@ class OutsyRepository(
     }
 
     suspend fun signIn(email: String, password: String): AuthResult = withContext(Dispatchers.IO) {
-        if (!isSupabaseConfigured) {
-            return@withContext AuthResult.Error(
-                "Supabase is not configured yet. Tap 'Continue in Demo Mode' to explore Outsy or add SUPABASE_URL & SUPABASE_ANON_KEY in Secrets."
-            )
+        if (!isAppwriteConfigured) {
+            return@withContext AuthResult.Error("Outsy's Appwrite connection is not configured. Please check the app setup.")
         }
         try {
-            val response = supabaseApi!!.signInWithPassword(
-                apiKey = SupabaseConfig.supabaseAnonKey,
-                body = SupabaseAuthRequest(email = email.trim(), password = password)
-            )
-            val body = response.body()
-            if (response.isSuccessful && body?.accessToken != null && body.user != null) {
-                prefs.saveSession(
-                    userId = body.user.id,
-                    accessToken = body.accessToken,
-                    isDemo = false
-                )
-                syncFromSupabase()
-                AuthResult.Success(body.user.id, BackendMode.SUPABASE_LIVE)
-            } else {
-                AuthResult.Error("Sign in failed (${response.code()}). Check your email and password.")
-            }
-        } catch (e: Exception) {
-            AuthResult.Error("Network error while signing in: ${e.localizedMessage ?: "Unknown error"}")
-        }
-    }
-
-    suspend fun register(
-        name: String,
-        username: String,
-        city: String,
-        email: String,
-        password: String
-    ): AuthResult = withContext(Dispatchers.IO) {
-        if (!isSupabaseConfigured) {
-            // Create local demo profile so user can test full registration flow immediately
-            ensureDemoDataSeeded()
-            val newId = "local_user_${UUID.randomUUID().toString().take(8)}"
-            val profile = UserProfile(
-                id = newId,
-                name = name.trim(),
-                username = username.trim().lowercase().replace(" ", "_"),
-                email = email.trim(),
-                city = city.trim().ifBlank { "Lahore" },
-                bio = "New to Outsy! Looking forward to making free time count.",
-                interests = listOf("Cricket", "Cafe Meetups", "Photography")
+            val (user, remoteProfile) = appwriteAuth.signIn(email, password)
+            val profile = remoteProfile ?: UserProfile(
+                id = user.id, name = user.name.ifBlank { email.substringBefore("@") },
+                username = email.substringBefore("@").lowercase(), email = user.email,
+                city = prefs.sessionPrefs.first().selectedCity, bio = "Welcome to Outsy!"
             )
             dao.upsertProfile(profile.toEntity())
-            prefs.saveSession(userId = newId, accessToken = "", isDemo = true)
+            prefs.saveSession(userId = user.id, accessToken = "", isDemo = false)
             prefs.setSelectedCity(profile.city)
-            return@withContext AuthResult.Success(newId, BackendMode.DEMO_LOCAL)
-        }
-
-        try {
-            val cleanUsername = username.trim().lowercase().replace(" ", "_")
-            val response = supabaseApi!!.signUp(
-                apiKey = SupabaseConfig.supabaseAnonKey,
-                body = SupabaseAuthRequest(
-                    email = email.trim(),
-                    password = password,
-                    data = mapOf("name" to name.trim(), "username" to cleanUsername, "city" to city.trim())
-                )
-            )
-            val body = response.body()
-            val userId = body?.user?.id
-            val token = body?.accessToken
-            if (response.isSuccessful && userId != null && token != null) {
-                val dto = SupabaseProfileDto(
-                    id = userId,
-                    name = name.trim(),
-                    username = cleanUsername,
-                    city = city.trim().ifBlank { "Lahore" },
-                    bio = "Excited to discover activities on Outsy."
-                )
-                supabaseApi.upsertProfile(
-                    apiKey = SupabaseConfig.supabaseAnonKey,
-                    bearer = "Bearer $token",
-                    profile = dto
-                )
-                dao.upsertProfile(
-                    UserProfile(
-                        id = userId,
-                        name = dto.name,
-                        username = dto.username,
-                        email = email.trim(),
-                        city = dto.city,
-                        bio = dto.bio
-                    ).toEntity()
-                )
-                prefs.saveSession(userId = userId, accessToken = token, isDemo = false)
-                prefs.setSelectedCity(dto.city)
-                syncFromSupabase()
-                AuthResult.Success(userId, BackendMode.SUPABASE_LIVE)
-            } else {
-                AuthResult.Error("Registration failed (${response.code()}). Confirm email verification settings in Supabase.")
-            }
+            AuthResult.Success(user.id, BackendMode.APPWRITE_LIVE)
         } catch (e: Exception) {
-            AuthResult.Error("Network error during registration: ${e.localizedMessage ?: "Unknown error"}")
+            AuthResult.Error("Sign in failed: ${e.localizedMessage ?: "Please check your email and password."}")
         }
     }
+
+    suspend fun register(name: String, username: String, city: String, email: String, password: String): AuthResult =
+        withContext(Dispatchers.IO) {
+            if (!isAppwriteConfigured) {
+                return@withContext AuthResult.Error("Outsy's Appwrite connection is not configured. Please check the app setup.")
+            }
+            try {
+                ensureDemoDataSeeded()
+                val (user, profile) = appwriteAuth.register(name, username, city, email, password)
+                dao.upsertProfile(profile.toEntity())
+                prefs.saveSession(userId = user.id, accessToken = "", isDemo = false)
+                prefs.setSelectedCity(profile.city)
+                AuthResult.Success(user.id, BackendMode.APPWRITE_LIVE)
+            } catch (e: Exception) {
+                AuthResult.Error("Registration failed: ${e.localizedMessage ?: "Please try again."}")
+            }
+        }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
+        if (isAppwriteConfigured) {
+            try { appwriteAuth.signOut() } catch (_: Exception) { /* Clear local session even if network is unavailable. */ }
+        }
         prefs.clearSession()
     }
-
     suspend fun syncFromSupabase() = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
         if (!isSupabaseConfigured || session.isDemoSession || session.accessToken.isBlank()) return@withContext
@@ -617,6 +560,9 @@ class OutsyRepository(
         prefs.setSelectedCity(profile.city)
         prefs.setShareLocation(profile.shareLocation)
         val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { appwriteAuth.saveProfile(profile) } catch (_: Exception) { /* Keep the Room profile available offline. */ }
+        }
         if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.upsertProfile(
