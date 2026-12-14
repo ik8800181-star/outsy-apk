@@ -178,7 +178,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         OutsyUiState(
             isLoading = local.isLoading,
             session = core.session,
-            isSupabaseConfigured = repository.isSupabaseConfigured,
+            isSupabaseConfigured = repository.isAppwriteConfigured || repository.isSupabaseConfigured,
             currentUser = currentUser,
             allProfiles = core.profiles,
             activities = core.activities,
