@@ -135,7 +135,8 @@ async function listColumns(tableId) {
   return response.columns || [];
 }
 function columnDefinition([key, type, size]) {
-  const column = { key, type, required: false };
+  const appwriteType = type === "float" ? "double" : type;
+  const column = { key, type: appwriteType, required: false };
   if (type === "varchar") column.size = size;
   return column;
 }
