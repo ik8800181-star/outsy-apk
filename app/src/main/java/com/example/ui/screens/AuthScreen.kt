@@ -312,9 +312,9 @@ fun AuthScreen(
 
                     Text(
                         text = if (isSupabaseConfigured) {
-                            "Connected to Supabase Auth & PostgreSQL."
+                            "Connected to Appwrite Authentication."
                         } else {
-                            "Supabase credentials not detected in Secrets — Demo Mode gives you full offline access with clearly labeled sample activities."
+                            "Appwrite connection not detected — Demo Mode gives you full offline access with clearly labeled sample activities."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
