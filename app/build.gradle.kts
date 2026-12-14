@@ -10,7 +10,9 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  // Appwrite SDK 32 and current AndroidX transitive dependencies require API 37 to compile.
+  // Keep targetSdk unchanged to avoid opting into new runtime behavior as part of this migration.
+  compileSdk = 37
 
   defaultConfig {
     applicationId = "com.aistudio.outsy.qkmztr"
