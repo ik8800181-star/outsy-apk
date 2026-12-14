@@ -65,6 +65,14 @@ const schemas = {
     ["participantCount", "integer"], ["budget", "float"],
     ["status", "varchar", 30], ["imageUrl", "url"],
     ["createdAt", "datetime"], ["updatedAt", "datetime"],
+    ["activityDate", "varchar", 40], ["activityTime", "varchar", 40],
+    ["venue", "varchar", 180], ["city", "varchar", 100],
+    ["hostId", "varchar", 64], ["hostName", "varchar", 120],
+    ["hostUsername", "varchar", 60], ["hostAvatarUrl", "url"],
+    ["skillLevel", "varchar", 30], ["estimatedCostPkr", "integer"],
+    ["durationMinutes", "integer"], ["energyLevel", "varchar", 20],
+    ["isOutdoor", "boolean"], ["isSoloFriendly", "boolean"],
+    ["isCancelled", "boolean"], ["isTrending", "boolean"], ["isPopular", "boolean"],
   ],
   friendships: [
     ["requesterId", "varchar", 64], ["recipientId", "varchar", 64],
@@ -76,12 +84,35 @@ const schemas = {
     ["creatorId", "varchar", 64], ["status", "varchar", 30],
     ["message", "text"], ["createdAt", "datetime"],
     ["updatedAt", "datetime"],
+    ["requesterName", "varchar", 120], ["requesterUsername", "varchar", 60],
+    ["requesterAvatarUrl", "url"], ["activityTitle", "varchar", 160],
   ],
   notifications: [
     ["userId", "varchar", 64], ["type", "varchar", 60],
     ["title", "varchar", 160], ["body", "text"],
     ["relatedId", "varchar", 64], ["isRead", "boolean"],
-    ["createdAt", "datetime"],
+    ["createdAt", "datetime"], ["message", "text"], ["activityId", "varchar", 64],
+  ],
+  activity_members: [
+    ["activityId", "varchar", 64], ["userId", "varchar", 64],
+    ["userName", "varchar", 120], ["username", "varchar", 60],
+    ["avatarUrl", "url"], ["role", "varchar", 30], ["createdAt", "datetime"],
+  ],
+  saved_activities: [
+    ["userId", "varchar", 64], ["activityId", "varchar", 64], ["createdAt", "datetime"],
+  ],
+  reports: [
+    ["reporterId", "varchar", 64], ["targetType", "varchar", 40],
+    ["targetId", "varchar", 64], ["reason", "varchar", 120],
+    ["details", "text"], ["status", "varchar", 30], ["createdAt", "datetime"],
+  ],
+  feedback: [
+    ["userId", "varchar", 64], ["rating", "integer"],
+    ["message", "text"], ["createdAt", "datetime"],
+  ],
+  blocked_users: [
+    ["ownerId", "varchar", 64], ["userId", "varchar", 64],
+    ["userName", "varchar", 120], ["createdAt", "datetime"],
   ],
   skill_assessments: [
     ["userId", "varchar", 64], ["skillArea", "varchar", 80],
