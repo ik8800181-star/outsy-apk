@@ -50,10 +50,15 @@ class AppwriteAuthService {
     }
 
     suspend fun saveProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
+        val existing = try { tablesDB.getRow(DATABASE_ID, PROFILES_TABLE_ID, profile.id).data } catch (_: Exception) { null }
+        val now = nowTimestamp()
+        val xp = (existing?.get("xp") as? Number)?.toInt() ?: 0
+        val level = (existing?.get("level") as? Number)?.toInt() ?: 1
+        val createdAt = existing?.get("createdAt") as? String ?: now
         val owner = Role.user(profile.id)
         tablesDB.upsertRow(
             databaseId = DATABASE_ID, tableId = PROFILES_TABLE_ID, rowId = profile.id,
-            data = profileData(profile, nowTimestamp()),
+            data = profileData(profile, now, xp, level, createdAt),
             permissions = listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
         )
     }
@@ -78,10 +83,10 @@ class AppwriteAuthService {
 
     private fun nowTimestamp(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
 
-    private fun profileData(profile: UserProfile, timestamp: String): Map<String, Any?> = mapOf(
+    private fun profileData(profile: UserProfile, timestamp: String, xp: Int = 0, level: Int = 1, createdAt: String = timestamp): Map<String, Any?> = mapOf(
         "userId" to profile.id, "username" to profile.username, "fullName" to profile.name,
-        "bio" to profile.bio, "avatarUrl" to profile.avatarUrl, "xp" to 0, "level" to 1,
-        "createdAt" to timestamp, "updatedAt" to timestamp, "email" to profile.email,
+        "bio" to profile.bio, "avatarUrl" to profile.avatarUrl, "xp" to xp, "level" to level,
+        "createdAt" to createdAt, "updatedAt" to timestamp, "email" to profile.email,
         "city" to profile.city, "interestsJson" to org.json.JSONArray(profile.interests).toString(),
         "shareLocation" to profile.shareLocation, "profilePublic" to profile.profilePublic,
         "hostedCount" to profile.hostedCount, "joinedCount" to profile.joinedCount
