@@ -7,7 +7,9 @@ import io.appwrite.Role
 import io.appwrite.models.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Instant
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Appwrite email authentication and owner-scoped profile persistence. */
 class AppwriteAuthService {
@@ -29,7 +31,7 @@ class AppwriteAuthService {
             val cleanUsername = username.trim().lowercase().replace(" ", "_")
             val user = account.create(ID.unique(), email.trim(), password, name.trim())
             account.createEmailPasswordSession(email.trim(), password)
-            val now = Instant.now().toString()
+            val now = nowTimestamp()
             val profile = UserProfile(
                 id = user.id, name = name.trim(), username = cleanUsername,
                 email = email.trim(), city = city.trim().ifBlank { "Lahore" },
@@ -72,6 +74,8 @@ class AppwriteAuthService {
             joinedCount = (data["joinedCount"] as? Number)?.toInt() ?: 0
         )
     } catch (_: Exception) { null }
+
+    private fun nowTimestamp(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(Date())
 
     private fun profileData(profile: UserProfile, timestamp: String): Map<String, Any?> = mapOf(
         "userId" to profile.id, "username" to profile.username, "fullName" to profile.name,
