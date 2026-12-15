@@ -282,7 +282,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             val previous = _dayQuestState.value
             val firstPass = evaluation.passed && questId !in previous.completedQuestIds
             val levels = previous.skillLevels.toMutableMap()
-            if (evaluation.scorePercent >= 85) {
+            if (evaluation.scorePercent >= 85 && firstPass) {
                 quest.skillIds.forEach { skill ->
                     levels[skill] = ((levels[skill] ?: 1) + 1).coerceAtMost(5)
                 }
