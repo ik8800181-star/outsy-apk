@@ -168,6 +168,9 @@ interface OutsyDao {
     @Query("DELETE FROM saved_activities WHERE activityId = :activityId")
     suspend fun unsaveActivity(activityId: String)
 
+    @Query("DELETE FROM saved_activities")
+    suspend fun clearSavedActivities()
+
     @Query("SELECT * FROM activity_members")
     fun observeMembers(): Flow<List<ActivityMemberEntity>>
 
@@ -212,6 +215,9 @@ interface OutsyDao {
 
     @Query("DELETE FROM blocked_users WHERE userId = :userId")
     suspend fun unblockUser(userId: String)
+
+    @Query("DELETE FROM blocked_users")
+    suspend fun clearBlockedUsers()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReport(item: SafetyReportEntity)
