@@ -221,7 +221,16 @@ async function ensureTable(tableId, columns) {
     };
     if (type === "varchar") args.size = size;
     console.log("  Adding column:", key, "(" + type + ")");
-    await tablesDB[method](args);
+    try {
+      await tablesDB[method](args);
+    } catch (error) {
+      // Appwrite can report an existing column even if listColumns did not
+      // include it in the preceding response (e.g. eventual consistency).
+      if (error.code !== 409 && !/already exists|must be unique/i.test(error.message || "")) {
+        throw error;
+      }
+      console.log("  Already exists in Appwrite; continuing:", key);
+    }
   }
 }
 
