@@ -16,6 +16,8 @@ In Appwrite Console, open **API keys → Create API key**. Give it only the scop
 - `tables.write`
 - `columns.read`
 - `columns.write`
+- `buckets.read`
+- `buckets.write`
 
 If the Console presents different scope names, use the equivalent read/write scopes for Tables and Columns. Do not use this key in the Android app.
 
@@ -56,7 +58,7 @@ node setup-appwrite.cjs
 - `friendships`
 - `join_requests`
 - `notifications`
-- `activity_members`
+- `outsy_activity_attendees`
 - `saved_activities`
 - `reports`
 - `feedback`
@@ -67,6 +69,6 @@ node setup-appwrite.cjs
 - `team_missions`
 - `team_mission_contributions`
 
-All new columns are initially optional to avoid blocking migration while we verify the existing Kotlin data models. New tables are created with row security enabled and no public permissions. This is intentionally restrictive; the app will need carefully scoped per-user permissions before normal users can read or write rows.
+All new columns are initially optional. The setup script enables row security and adds authenticated-user Create permission to the tables. It grants table-level Read only to `activities` and `outsy_activity_attendees` for signed-in discovery; private data is stored in owner-only `profiles` rows or row-scoped join requests. It also creates the `outsy-media` Storage bucket for user-uploaded images. Uploaded image files are readable publicly so they can render in activity cards; updates and deletes remain owner-scoped.
 
-The script is a schema bootstrap, not the completed Supabase-to-Appwrite migration. Authentication, repository CRUD, file uploads, realtime, data mapping, indexes, and permission rules still need implementation and testing.
+The script is a schema bootstrap and permission setup. The Android repository now uses Appwrite for the main activity and social data paths, plus Appwrite Storage and DayQuest profile state. Live account, permission, upload and multi-user flows still require end-to-end testing in the Appwrite project.
