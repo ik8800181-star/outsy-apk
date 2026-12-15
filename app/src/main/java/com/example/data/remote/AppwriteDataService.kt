@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import com.example.domain.model.ActivityCategory
+import com.example.domain.model.ActivityMember
 import com.example.domain.model.EnergyLevel
 import com.example.domain.model.JoinRequest
 import com.example.domain.model.JoinRequestStatus
@@ -136,6 +137,52 @@ class AppwriteDataService {
         return rows.rows.mapNotNull { it.data["activityId"] as? String }.toSet()
     }
 
+    suspend fun addParticipant(activityId: String, member: ActivityMember, hostId: String) {
+        val participant = Role.user(member.userId)
+        val host = Role.user(hostId)
+        db.createRow(
+            DATABASE_ID, ATTENDEES, ID.unique(),
+            mapOf(
+                "activityId" to activityId,
+                "userId" to member.userId,
+                "userName" to member.userName,
+                "username" to member.username,
+                "avatarUrl" to safeUrl(member.avatarUrl),
+                "role" to member.role,
+                "createdAt" to timestamp(System.currentTimeMillis())
+            ),
+            listOf(
+                Permission.read(Role.users()),
+                Permission.update(participant),
+                Permission.delete(participant),
+                Permission.delete(host)
+            )
+        )
+    }
+
+    suspend fun removeParticipant(activityId: String, userId: String) {
+        val rows = db.listRows(
+            DATABASE_ID, ATTENDEES,
+            listOf(Query.equal("activityId", activityId), Query.equal("userId", userId), Query.limit(100))
+        )
+        rows.rows.forEach { db.deleteRow(DATABASE_ID, ATTENDEES, it.id) }
+    }
+
+    suspend fun listParticipants(): List<ActivityMember> {
+        val rows = db.listRows(DATABASE_ID, ATTENDEES, listOf(Query.limit(100)))
+        return rows.rows.map { row ->
+            val d = row.data
+            ActivityMember(
+                activityId = d["activityId"] as? String ?: "",
+                userId = d["userId"] as? String ?: "",
+                userName = d["userName"] as? String ?: "",
+                username = d["username"] as? String ?: "",
+                avatarUrl = d["avatarUrl"] as? String,
+                role = d["role"] as? String ?: "member"
+            )
+        }
+    }
+
     suspend fun createJoinRequest(request: JoinRequest, hostId: String) {
         val requester = Role.user(request.requesterId)
         val host = Role.user(hostId)
@@ -203,5 +250,6 @@ class AppwriteDataService {
         private const val ACTIVITIES = "activities"
         private const val SAVED_ACTIVITIES = "saved_activities"
         private const val JOIN_REQUESTS = "join_requests"
+        private const val ATTENDEES = "outsy_activity_attendees"
     }
 }
