@@ -54,6 +54,7 @@ node setup-appwrite.cjs
 ## Tables created
 
 - `profiles` (existing table is preserved; missing columns are added)
+- `public_profiles` (public-safe profile fields only)
 - `activities`
 - `friendships`
 - `join_requests`
