@@ -153,6 +153,9 @@ interface OutsyDao {
     @Query("SELECT * FROM profiles")
     fun observeProfiles(): Flow<List<ProfileEntity>>
 
+    @Query("DELETE FROM profiles WHERE id LIKE 'demo_%' OR id LIKE 'host_%'")
+    suspend fun clearDemoProfiles()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProfiles(items: List<ProfileEntity>)
 
@@ -174,6 +177,9 @@ interface OutsyDao {
     @Query("SELECT * FROM activity_members")
     fun observeMembers(): Flow<List<ActivityMemberEntity>>
 
+    @Query("DELETE FROM activity_members")
+    suspend fun clearMembers()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMembers(items: List<ActivityMemberEntity>)
 
@@ -186,6 +192,9 @@ interface OutsyDao {
     @Query("SELECT * FROM join_requests ORDER BY createdAtEpochMs DESC")
     fun observeJoinRequests(): Flow<List<JoinRequestEntity>>
 
+    @Query("DELETE FROM join_requests")
+    suspend fun clearJoinRequests()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertJoinRequests(items: List<JoinRequestEntity>)
 
@@ -194,6 +203,9 @@ interface OutsyDao {
 
     @Query("SELECT * FROM notifications ORDER BY createdAtEpochMs DESC")
     fun observeNotifications(): Flow<List<NotificationEntity>>
+
+    @Query("DELETE FROM notifications")
+    suspend fun clearNotifications()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNotifications(items: List<NotificationEntity>)
