@@ -8,7 +8,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { Client, TablesDB } = require("node-appwrite");
+const { Client, TablesDB, Query } = require("node-appwrite");
 
 function loadEnvFile() {
   const file = path.resolve(process.cwd(), ".env");
@@ -163,12 +163,23 @@ async function listTables() {
   return response.tables || [];
 }
 async function listColumns(tableId) {
-  const response = await tablesDB.listColumns({
-    databaseId: CONFIG.databaseId,
-    tableId,
-  });
-  return response.columns || [];
+  // Appwrite returns a limited page by default. Fetch every page so columns
+  // beyond the first page are not mistaken for missing columns.
+  const all = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const response = await tablesDB.listColumns({
+      databaseId: CONFIG.databaseId,
+      tableId,
+      queries: [Query.limit(pageSize), Query.offset(offset)],
+    });
+    const page = response.columns || [];
+    all.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return all;
 }
+
 function columnDefinition([key, type, size]) {
   const appwriteType = type === "float" ? "double" : type;
   const column = { key, type: appwriteType, required: false };
