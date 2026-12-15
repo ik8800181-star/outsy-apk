@@ -9,6 +9,7 @@ data class DayQuestUserState(
     val completedQuestIds: Set<String> = emptySet(),
     val skillLevels: Map<String, Int> = emptyMap(),
     val questScores: Map<String, Int> = emptyMap(),
+    val questResponses: Map<String, String> = emptyMap(),
     val xp: Int = 0,
     val assessmentCompleted: Boolean = false
 )
