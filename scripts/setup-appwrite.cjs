@@ -74,7 +74,6 @@ const schemas = {
     ["durationMinutes", "integer"], ["energyLevel", "varchar", 20],
     ["isOutdoor", "boolean"], ["isSoloFriendly", "boolean"],
     ["isCancelled", "boolean"], ["isTrending", "boolean"], ["isPopular", "boolean"],
-    ["joinRequestIdsJson", "text"],
   ],
   friendships: [
     ["requesterId", "varchar", 64], ["recipientId", "varchar", 64],
@@ -87,7 +86,7 @@ const schemas = {
     ["message", "text"], ["createdAt", "datetime"],
     ["updatedAt", "datetime"],
     ["requesterName", "varchar", 120], ["requesterUsername", "varchar", 60],
-    ["requesterAvatarUrl", "url"], ["activityTitle", "varchar", 160],
+    ["requesterAvatarUrl", "url"], ["activityTitle", "varchar", 160], ["requestIdsJson", "text"],
   ],
   notifications: [
     ["userId", "varchar", 64], ["type", "varchar", 60],
