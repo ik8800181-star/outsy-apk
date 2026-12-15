@@ -522,7 +522,6 @@ class OutsyRepository(
             activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1))
                 .toEntity()
         )
-        val session = prefs.sessionPrefs.first()
         if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.removeMember(
@@ -673,7 +672,7 @@ class OutsyRepository(
         if (isAppwriteConfigured && !session.isDemoSession) {
             try {
                 appwriteData.listNotifications(session.currentUserId).filter { !it.isRead }
-                    .forEach { appwriteData.markNotificationRead(it.id) }
+                    .forEach { appwriteData.markNotificationRead(session.currentUserId, it.id) }
             } catch (_: Exception) { }
         }
     }
