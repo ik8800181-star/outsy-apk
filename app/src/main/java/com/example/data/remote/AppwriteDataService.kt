@@ -476,13 +476,16 @@ class AppwriteDataService {
             val completedJson = json.optJSONArray("completedQuestIds") ?: org.json.JSONArray()
             val levelsJson = json.optJSONObject("skillLevels") ?: org.json.JSONObject()
             val scoresJson = json.optJSONObject("questScores") ?: org.json.JSONObject()
+            val responsesJson = json.optJSONObject("questResponses") ?: org.json.JSONObject()
             val completed = (0 until completedJson.length()).map { completedJson.getString(it) }.toSet()
             val levels = levelsJson.keys().asSequence().associateWith { levelsJson.optInt(it, 1) }
             val scores = scoresJson.keys().asSequence().associateWith { scoresJson.optInt(it, 0) }
+            val responses = responsesJson.keys().asSequence().associateWith { responsesJson.optString(it) }
             DayQuestUserState(
                 completedQuestIds = completed,
                 skillLevels = levels,
                 questScores = scores,
+                questResponses = responses,
                 xp = json.optInt("xp", 0),
                 assessmentCompleted = json.optBoolean("assessmentCompleted", false)
             )
@@ -495,10 +498,13 @@ class AppwriteDataService {
         state.skillLevels.forEach { (key, value) -> levels.put(key, value) }
         val scores = org.json.JSONObject()
         state.questScores.forEach { (key, value) -> scores.put(key, value) }
+        val responses = org.json.JSONObject()
+        state.questResponses.forEach { (key, value) -> responses.put(key, value) }
         val json = org.json.JSONObject()
             .put("completedQuestIds", completed)
             .put("skillLevels", levels)
             .put("questScores", scores)
+            .put("questResponses", responses)
             .put("xp", state.xp)
             .put("assessmentCompleted", state.assessmentCompleted)
         db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("dayQuestStateJson" to json.toString()))
