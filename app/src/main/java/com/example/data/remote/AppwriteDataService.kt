@@ -6,6 +6,8 @@ import com.example.domain.model.EnergyLevel
 import com.example.domain.model.JoinRequest
 import com.example.domain.model.JoinRequestStatus
 import com.example.domain.model.OutsyActivity
+import com.example.domain.model.OutsyNotification
+import com.example.domain.model.NotificationType
 import com.example.domain.model.SkillLevel
 import io.appwrite.ID
 import io.appwrite.Permission
@@ -168,6 +170,49 @@ class AppwriteDataService {
         rows.rows.forEach { db.deleteRow(DATABASE_ID, ATTENDEES, it.id) }
     }
 
+    suspend fun createNotification(userId: String, notification: OutsyNotification) {
+        val owner = Role.user(userId)
+        db.createRow(
+            DATABASE_ID, NOTIFICATIONS, notification.id,
+            mapOf(
+                "userId" to userId,
+                "type" to notification.type.name,
+                "title" to notification.title,
+                "body" to notification.message,
+                "message" to notification.message,
+                "relatedId" to (notification.activityId ?: ""),
+                "activityId" to (notification.activityId ?: ""),
+                "isRead" to notification.isRead,
+                "createdAt" to timestamp(notification.createdAtEpochMs)
+            ),
+            listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
+        )
+    }
+
+    suspend fun listNotifications(userId: String): List<OutsyNotification> {
+        val rows = db.listRows(
+            DATABASE_ID, NOTIFICATIONS,
+            listOf(Query.equal("userId", userId), Query.limit(100))
+        )
+        return rows.rows.map { row ->
+            val d = row.data
+            OutsyNotification(
+                id = row.id,
+                type = NotificationType.entries.firstOrNull { it.name.equals(d["type"] as? String, true) }
+                    ?: NotificationType.ACTIVITY_REMINDER,
+                title = d["title"] as? String ?: "",
+                message = d["message"] as? String ?: d["body"] as? String ?: "",
+                activityId = (d["activityId"] as? String)?.takeIf { it.isNotBlank() },
+                isRead = d["isRead"] as? Boolean ?: false,
+                createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
+            )
+        }
+    }
+
+    suspend fun markNotificationRead(id: String) {
+        db.updateRow(DATABASE_ID, NOTIFICATIONS, id, mapOf("isRead" to true))
+    }
+
     suspend fun listParticipants(): List<ActivityMember> {
         val rows = db.listRows(DATABASE_ID, ATTENDEES, listOf(Query.limit(100)))
         return rows.rows.map { row ->
@@ -251,5 +296,6 @@ class AppwriteDataService {
         private const val SAVED_ACTIVITIES = "saved_activities"
         private const val JOIN_REQUESTS = "join_requests"
         private const val ATTENDEES = "outsy_activity_attendees"
+        private const val NOTIFICATIONS = "notifications"
     }
 }
