@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -34,9 +35,12 @@ import com.example.ui.viewmodel.OutsyUiState
 fun DayQuestScreen(
     state: OutsyUiState,
     onSubmitAssessment: (Map<String, Int>) -> Unit,
-    onSubmitQuest: (String, Set<String>) -> Unit
+    onSubmitQuest: (String, Set<String>) -> Unit,
+    onSubmitTeamMission: (String, String) -> Unit
 ) {
     var answers by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var selectedTeamRole by remember { mutableStateOf(DayQuestCatalog.starterTeamMission.roles.first().id) }
+    var teamContribution by remember { mutableStateOf("") }
     val completed = state.dayQuestState.completedQuestIds
     val total = DayQuestCatalog.starterQuests.size
     val progress = if (total == 0) 0f else completed.size.toFloat() / total
@@ -122,6 +126,39 @@ fun DayQuestScreen(
                     isUnlocked = quest.prerequisiteQuestIds.all { it in completed },
                     onSubmit = { checked -> onSubmitQuest(quest.id, checked) }
                 )
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(DayQuestCatalog.starterTeamMission.title, style = MaterialTheme.typography.titleLarge)
+                Text(DayQuestCatalog.starterTeamMission.brief, style = MaterialTheme.typography.bodyMedium)
+                Text("Choose your team role", style = MaterialTheme.typography.titleSmall)
+                DayQuestCatalog.starterTeamMission.roles.forEach { role ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedTeamRole == role.id,
+                            onClick = { selectedTeamRole = role.id }
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(role.title, style = MaterialTheme.typography.bodyMedium)
+                            Text(role.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = teamContribution,
+                    onValueChange = { teamContribution = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Describe your contribution") },
+                    minLines = 3
+                )
+                Button(
+                    onClick = { onSubmitTeamMission(selectedTeamRole, teamContribution) },
+                    enabled = teamContribution.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Submit team contribution")
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
