@@ -610,7 +610,7 @@ class OutsyRepository(
             activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1))
                 .toEntity()
         )
-        else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        if (!isAppwriteConfigured && isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.removeMember(
                     SupabaseConfig.supabaseAnonKey,
