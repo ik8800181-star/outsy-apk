@@ -331,7 +331,7 @@ async function main() {
 main().catch((error) => {
   console.error("\nSetup failed:", error.message || error);
   if (error.code === 401 || error.code === 403) {
-    console.error("Check the API key and its scopes: tables.read, tables.write, columns.read, columns.write.");
+    console.error("Check the API key and its scopes: tables.read, tables.write, columns.read, columns.write, buckets.read, buckets.write.");
   }
   process.exit(1);
 });
