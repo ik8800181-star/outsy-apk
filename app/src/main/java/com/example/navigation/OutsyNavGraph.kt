@@ -263,7 +263,8 @@ fun OutsyApp(
                 DayQuestScreen(
                     state = state,
                     onSubmitAssessment = viewModel::submitDayQuestAssessment,
-                    onSubmitQuest = viewModel::submitDayQuestQuest
+                    onSubmitQuest = viewModel::submitDayQuestQuest,
+                    onSubmitTeamMission = viewModel::submitDayQuestTeamContribution
                 )
             }
 
