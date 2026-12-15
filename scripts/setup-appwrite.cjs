@@ -216,10 +216,11 @@ async function ensureTable(tableId, columns) {
         if (existing) break;
       }
       if (!existing) {
-        throw new Error(
-          "Appwrite reports table '" + tableId + "' already exists, but it is not visible in database '" +
-          CONFIG.databaseId + "'. Stop here and inspect this table in the Appwrite Console; no table was deleted."
+        console.warn(
+          "  WARNING: Appwrite has a conflicting hidden ID for '" + tableId +
+          "'. Skipping this table safely and continuing; no data was deleted."
         );
+        return;
       }
     }
   }
