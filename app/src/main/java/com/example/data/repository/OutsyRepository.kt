@@ -175,16 +175,22 @@ class OutsyRepository(
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
             try {
+                // Fetch first; only replace the local cache after the remote reads succeed.
                 val publicProfiles = appwriteData.listPublicProfiles()
-                if (publicProfiles.isNotEmpty()) dao.insertProfiles(publicProfiles.map { it.toEntity() })
                 val remoteActivities = appwriteData.listActivities()
-                dao.clearDemoActivities()
-                if (remoteActivities.isNotEmpty()) {
-                    dao.insertActivities(remoteActivities.map { it.toEntity() })
-                }
                 val remoteRequests = appwriteData.listJoinRequests(session.currentUserId)
-                if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
                 val remoteMembers = appwriteData.listParticipants()
+                val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
+                val blockedUsers = appwriteData.listBlockedUsers(session.currentUserId)
+                val saved = appwriteData.listSavedActivityIds(session.currentUserId)
+
+                dao.clearDemoProfiles()
+                if (publicProfiles.isNotEmpty()) dao.insertProfiles(publicProfiles.map { it.toEntity() })
+                dao.clearDemoActivities()
+                if (remoteActivities.isNotEmpty()) dao.insertActivities(remoteActivities.map { it.toEntity() })
+                dao.clearJoinRequests()
+                if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
+                dao.clearMembers()
                 if (remoteMembers.isNotEmpty()) {
                     dao.insertMembers(remoteMembers.map { it.toEntity() })
                     val counts = remoteMembers.groupingBy { it.activityId }.eachCount()
@@ -193,13 +199,12 @@ class OutsyRepository(
                         dao.upsertActivity(activity.copy(currentParticipants = count.coerceAtLeast(1)).toEntity())
                     }
                 }
-                val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
+                dao.clearNotifications()
                 if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
                 dao.clearBlockedUsers()
-                appwriteData.listBlockedUsers(session.currentUserId).forEach { (blockedId, blockedName) ->
+                blockedUsers.forEach { (blockedId, blockedName) ->
                     dao.blockUser(BlockedUserEntity(userId = blockedId, userName = blockedName))
                 }
-                val saved = appwriteData.listSavedActivityIds(session.currentUserId)
                 dao.clearSavedActivities()
                 saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
             } catch (_: Exception) {
