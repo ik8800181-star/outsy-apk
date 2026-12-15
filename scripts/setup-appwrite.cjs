@@ -180,16 +180,25 @@ async function ensureTable(tableId, columns) {
   let existing = (await listTables()).find((item) => item.$id === tableId);
   if (!existing) {
     console.log("Creating table:", tableId);
-    await tablesDB.createTable({
-      databaseId: CONFIG.databaseId,
-      tableId,
-      name: tableId.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-      columns: columns.map(columnDefinition),
-      permissions: [],
-      rowSecurity: true,
-    });
-    console.log("  Created with", columns.length, "columns.");
-    return;
+    try {
+      await tablesDB.createTable({
+        databaseId: CONFIG.databaseId,
+        tableId,
+        name: tableId.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        columns: columns.map(columnDefinition),
+        permissions: [],
+        rowSecurity: true,
+      });
+      console.log("  Created with", columns.length, "columns.");
+      return;
+    } catch (error) {
+      // A table may exist even when it was absent from a paginated listTables result.
+      // In that case, fall through and safely add only missing columns.
+      if (error.code !== 409 && !/already exists|requested ID/i.test(error.message || "")) {
+        throw error;
+      }
+      console.log("  Table was created elsewhere/already exists; checking its columns.");
+    }
   }
 
   console.log("Table already exists:", tableId, "- checking columns");
