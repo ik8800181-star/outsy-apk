@@ -205,46 +205,31 @@ class AppwriteDataService {
     }
 
     suspend fun createNotification(userId: String, notification: OutsyNotification) {
-        val owner = Role.user(userId)
-        db.createRow(
-            DATABASE_ID, NOTIFICATIONS, notification.id,
-            mapOf(
-                "userId" to userId,
-                "type" to notification.type.name,
-                "title" to notification.title,
-                "body" to notification.message,
-                "message" to notification.message,
-                "relatedId" to (notification.activityId ?: ""),
-                "activityId" to (notification.activityId ?: ""),
-                "isRead" to notification.isRead,
-                "createdAt" to timestamp(notification.createdAtEpochMs)
-            ),
-            listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
-        )
+        val rows = profileObjectList(userId, "notificationsJson").toMutableList()
+        rows.removeAll { it.optString("id") == notification.id }
+        rows.add(org.json.JSONObject().put("id", notification.id).put("type", notification.type.name)
+            .put("title", notification.title).put("message", notification.message)
+            .put("activityId", notification.activityId ?: "").put("isRead", notification.isRead)
+            .put("createdAtEpochMs", notification.createdAtEpochMs))
+        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("notificationsJson" to org.json.JSONArray(rows).toString()))
     }
 
-    suspend fun listNotifications(userId: String): List<OutsyNotification> {
-        val rows = db.listRows(
-            DATABASE_ID, NOTIFICATIONS,
-            listOf(Query.equal("userId", userId), Query.limit(100))
-        )
-        return rows.rows.map { row ->
-            val d = row.data
+    suspend fun listNotifications(userId: String): List<OutsyNotification> =
+        profileObjectList(userId, "notificationsJson").map { d ->
             OutsyNotification(
-                id = row.id,
-                type = NotificationType.entries.firstOrNull { it.name.equals(d["type"] as? String, true) }
-                    ?: NotificationType.ACTIVITY_REMINDER,
-                title = d["title"] as? String ?: "",
-                message = d["message"] as? String ?: d["body"] as? String ?: "",
-                activityId = (d["activityId"] as? String)?.takeIf { it.isNotBlank() },
-                isRead = d["isRead"] as? Boolean ?: false,
-                createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
+                id = d.optString("id"),
+                type = NotificationType.entries.firstOrNull { it.name.equals(d.optString("type"), true) } ?: NotificationType.ACTIVITY_REMINDER,
+                title = d.optString("title"), message = d.optString("message"),
+                activityId = d.optString("activityId").takeIf { it.isNotBlank() },
+                isRead = d.optBoolean("isRead", false),
+                createdAtEpochMs = d.optLong("createdAtEpochMs", System.currentTimeMillis())
             )
         }
-    }
 
-    suspend fun markNotificationRead(id: String) {
-        db.updateRow(DATABASE_ID, NOTIFICATIONS, id, mapOf("isRead" to true))
+    suspend fun markNotificationRead(userId: String, id: String) {
+        val rows = profileObjectList(userId, "notificationsJson")
+        rows.forEach { if (it.optString("id") == id) it.put("isRead", true) }
+        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("notificationsJson" to org.json.JSONArray(rows).toString()))
     }
 
     suspend fun listParticipants(): List<ActivityMember> {
