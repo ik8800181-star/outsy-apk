@@ -171,7 +171,7 @@ class OutsyRepository(
                     dao.clearDemoActivities()
                     dao.insertActivities(remoteActivities.map { it.toEntity() })
                 }
-                val remoteRequests = appwriteData.listJoinRequests()
+                val remoteRequests = appwriteData.listJoinRequests(session.currentUserId)
                 if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
                 val remoteMembers = appwriteData.listParticipants()
                 if (remoteMembers.isNotEmpty()) dao.insertMembers(remoteMembers.map { it.toEntity() })
@@ -666,7 +666,7 @@ class OutsyRepository(
         dao.markNotificationRead(id)
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.markNotificationRead(id) } catch (_: Exception) { }
+            try { appwriteData.markNotificationRead(session.currentUserId, id) } catch (_: Exception) { }
         }
     }
 
