@@ -55,11 +55,16 @@ class AdaptiveQuestEngine {
             val averageScore = relevant.map { it.averageEvaluationScore }.average().takeIf { !it.isNaN() } ?: 0.0
             val levelFit = (100 - kotlin.math.abs(averageLevel - quest.difficulty.level) * 22).toInt()
             val skillGapBonus = if (relevant.any { it.averageEvaluationScore in 1..69 }) 15 else 0
-            val score = (levelFit + skillGapBonus + (averageScore / 10).toInt()).coerceIn(0, 100)
+            // Prefer a challenge that makes useful use of this free-time window without exceeding it.
+            val timeFit = (100 - ((availableMinutes - quest.estimatedMinutes).toFloat() /
+                availableMinutes.coerceAtLeast(1) * 65f)).toInt().coerceIn(35, 100)
+            val score = (levelFit * 0.55f + timeFit * 0.30f +
+                skillGapBonus + (averageScore / 10).toInt()).toInt().coerceIn(0, 100)
             val reason = when {
-                skillGapBonus > 0 -> "Recommended to practise a skill that needs improvement."
-                quest.difficulty.level > averageLevel -> "A suitable next step to build on your current level."
-                else -> "A good practice quest for your current ability."
+                skillGapBonus > 0 -> "Chosen to strengthen a skill where your recent results show room to improve."
+                timeFit >= 85 -> "A strong fit for your available time and current skill level."
+                quest.difficulty.level > averageLevel -> "A manageable next step to build on your current level."
+                else -> "A useful practice challenge that fits the time you have."
             }
             QuestRecommendation(quest, score, reason)
         }.sortedWith(compareByDescending<QuestRecommendation> { it.matchScore }

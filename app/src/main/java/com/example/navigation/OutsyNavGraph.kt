@@ -229,7 +229,8 @@ fun OutsyApp(
                     onExploreSimilar = { category ->
                         viewModel.selectDiscoverCategory(category)
                         navigateTab(navController, OutsyRoutes.DISCOVER)
-                    }
+                    },
+                    onOpenDayQuest = { navigateTab(navController, OutsyRoutes.DAY_QUEST) }
                 )
             }
 

@@ -210,10 +210,18 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             dayQuestRecommendations = AdaptiveQuestEngine().recommendNext(
                 quests = DayQuestCatalog.starterQuests,
                 progress = questState.skillLevels.map { (skillId, level) ->
-                    UserSkillProgress(userId = core.session.currentUserId, skillId = skillId, level = level)
+                    val relatedQuests = DayQuestCatalog.starterQuests.filter { skillId in it.skillIds }
+                    val recentScores = relatedQuests.mapNotNull { questState.questScores[it.id] }
+                    UserSkillProgress(
+                        userId = core.session.currentUserId,
+                        skillId = skillId,
+                        level = level,
+                        completedQuestCount = relatedQuests.count { it.id in questState.completedQuestIds },
+                        averageEvaluationScore = if (recentScores.isEmpty()) 0 else recentScores.average().toInt()
+                    )
                 },
                 completedQuestIds = questState.completedQuestIds,
-                availableMinutes = 120
+                availableMinutes = local.imFreeQuery.availableMinutes
             )
         )
     }.stateIn(
