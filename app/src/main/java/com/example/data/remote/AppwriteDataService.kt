@@ -170,6 +170,55 @@ class AppwriteDataService {
         rows.rows.forEach { db.deleteRow(DATABASE_ID, ATTENDEES, it.id) }
     }
 
+    suspend fun blockUser(ownerId: String, userId: String, userName: String) {
+        val owner = Role.user(ownerId)
+        db.createRow(
+            DATABASE_ID, BLOCKED_USERS, ID.unique(),
+            mapOf(
+                "ownerId" to ownerId,
+                "userId" to userId,
+                "userName" to userName,
+                "createdAt" to timestamp(System.currentTimeMillis())
+            ),
+            listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
+        )
+    }
+
+    suspend fun unblockUser(ownerId: String, userId: String) {
+        val rows = db.listRows(
+            DATABASE_ID, BLOCKED_USERS,
+            listOf(Query.equal("ownerId", ownerId), Query.equal("userId", userId), Query.limit(100))
+        )
+        rows.rows.forEach { db.deleteRow(DATABASE_ID, BLOCKED_USERS, it.id) }
+    }
+
+    suspend fun submitReport(reporterId: String, targetType: String, targetId: String, reason: String, details: String) {
+        db.createRow(
+            DATABASE_ID, REPORTS, ID.unique(),
+            mapOf(
+                "reporterId" to reporterId,
+                "targetType" to targetType,
+                "targetId" to targetId,
+                "reason" to reason,
+                "details" to details,
+                "status" to "open",
+                "createdAt" to timestamp(System.currentTimeMillis())
+            )
+        )
+    }
+
+    suspend fun submitFeedback(userId: String, rating: Int, message: String) {
+        db.createRow(
+            DATABASE_ID, FEEDBACK, ID.unique(),
+            mapOf(
+                "userId" to userId,
+                "rating" to rating,
+                "message" to message,
+                "createdAt" to timestamp(System.currentTimeMillis())
+            )
+        )
+    }
+
     suspend fun createNotification(userId: String, notification: OutsyNotification) {
         val owner = Role.user(userId)
         db.createRow(
@@ -297,5 +346,8 @@ class AppwriteDataService {
         private const val JOIN_REQUESTS = "join_requests"
         private const val ATTENDEES = "outsy_activity_attendees"
         private const val NOTIFICATIONS = "notifications"
+        private const val BLOCKED_USERS = "blocked_users"
+        private const val REPORTS = "reports"
+        private const val FEEDBACK = "feedback"
     }
 }
