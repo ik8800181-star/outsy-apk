@@ -267,9 +267,32 @@ class AppwriteDataService {
             ),
             listOf(Permission.read(requester), Permission.read(host), Permission.update(host), Permission.delete(requester), Permission.delete(host))
         )
-        val requestIds = rowStringList(ACTIVITIES, request.activityId, "joinRequestIdsJson").toMutableSet()
+        val indexId = "idx_${request.activityId}"
+        val requestIds = try {
+            val raw = db.getRow(DATABASE_ID, JOIN_REQUESTS, indexId).data["message"] as? String ?: "[]"
+            val json = org.json.JSONArray(raw)
+            (0 until json.length()).map { json.getString(it) }.toMutableSet()
+        } catch (_: Exception) {
+            mutableSetOf()
+        }
         requestIds.add(request.id)
-        db.updateRow(DATABASE_ID, ACTIVITIES, request.activityId, mapOf("joinRequestIdsJson" to org.json.JSONArray(requestIds).toString()))
+        val indexData = mapOf(
+            "activityId" to request.activityId,
+            "requesterId" to "",
+            "creatorId" to hostId,
+            "status" to "INDEX",
+            "message" to org.json.JSONArray(requestIds).toString(),
+            "requestIdsJson" to org.json.JSONArray(requestIds).toString(),
+            "activityTitle" to request.activityTitle
+        )
+        try {
+            db.updateRow(DATABASE_ID, JOIN_REQUESTS, indexId, indexData)
+        } catch (_: Exception) {
+            db.createRow(
+                DATABASE_ID, JOIN_REQUESTS, indexId, indexData,
+                listOf(Permission.read(Role.users()), Permission.update(Role.users()))
+            )
+        }
     }
 
     suspend fun updateJoinRequest(requestId: String, status: JoinRequestStatus) {
@@ -283,7 +306,12 @@ class AppwriteDataService {
         val hostedActivities = listActivities().filter { it.hostId == hostId }
         val result = mutableListOf<JoinRequest>()
         for (activity in hostedActivities) {
-            val requestIds = rowStringList(ACTIVITIES, activity.id, "joinRequestIdsJson")
+            val indexId = "idx_${activity.id}"
+            val requestIds = try {
+                val raw = db.getRow(DATABASE_ID, JOIN_REQUESTS, indexId).data["message"] as? String ?: "[]"
+                val json = org.json.JSONArray(raw)
+                (0 until json.length()).map { json.getString(it) }
+            } catch (_: Exception) { emptyList() }
             for (requestId in requestIds) {
                 try {
                     val row = db.getRow(DATABASE_ID, JOIN_REQUESTS, requestId)
