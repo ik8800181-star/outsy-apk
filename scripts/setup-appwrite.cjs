@@ -54,7 +54,8 @@ const schemas = {
     ["email", "varchar", 254], ["city", "varchar", 100],
     ["interestsJson", "text"], ["shareLocation", "boolean"],
     ["profilePublic", "boolean"], ["hostedCount", "integer"],
-    ["joinedCount", "integer"],
+    ["joinedCount", "integer"], ["savedActivitiesJson", "text"],
+    ["notificationsJson", "text"], ["blockedUsersJson", "text"],
   ],
   activities: [
     ["creatorId", "varchar", 64], ["title", "varchar", 160],
@@ -73,6 +74,7 @@ const schemas = {
     ["durationMinutes", "integer"], ["energyLevel", "varchar", 20],
     ["isOutdoor", "boolean"], ["isSoloFriendly", "boolean"],
     ["isCancelled", "boolean"], ["isTrending", "boolean"], ["isPopular", "boolean"],
+    ["joinRequestIdsJson", "text"],
   ],
   friendships: [
     ["requesterId", "varchar", 64], ["recipientId", "varchar", 64],
@@ -275,14 +277,21 @@ async function main() {
     const table = visibleTables.find((item) => item.$id === tableId);
     if (!table) continue; // A known hidden-ID conflict is safely skipped above.
     const existingPermissions = table.$permissions || table.permissions || [];
-    if (existingPermissions.includes(createPermission)) continue;
+    const requiredPermissions = [createPermission];
+    // Activities and attendee rows are discoverable to signed-in users;
+    // private rows in all other tables remain accessible only by row grants.
+    if (tableId === "activities" || tableId === "outsy_activity_attendees") {
+      requiredPermissions.push(Permission.read(Role.users()));
+    }
+    const mergedPermissions = [...new Set([...existingPermissions, ...requiredPermissions])];
+    if (mergedPermissions.length === existingPermissions.length) continue;
     await tablesDB.updateTable({
       databaseId: CONFIG.databaseId,
       tableId,
-      permissions: [...existingPermissions, createPermission],
+      permissions: mergedPermissions,
       rowSecurity: true,
     });
-    console.log("  Enabled authenticated row creation:", tableId);
+    console.log("  Applied least-privilege table permissions:", tableId);
   }
 
   console.log("\nSchema setup requests completed.");
