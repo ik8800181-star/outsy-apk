@@ -44,10 +44,13 @@ jobs:
           printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\n' >> .env
           printf 'APPWRITE_PROJECT_ID=6b1bf73000391fdad2db\n' >> .env
 
-      - name: Build Outsy APK
+      - name: Validate Appwrite setup script
+        run: node --check scripts/setup-appwrite.cjs
+
+      - name: Run unit tests and build APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew testDebugUnitTest assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
