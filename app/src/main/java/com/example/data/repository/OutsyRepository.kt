@@ -718,8 +718,7 @@ class OutsyRepository(
                 appwriteAuth.saveProfile(profile)
                 appwriteData.publishPublicProfile(profile)
             } catch (_: Exception) { /* Keep the Room profile available offline. */ }
-        }
-        else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.upsertProfile(
                     SupabaseConfig.supabaseAnonKey,
