@@ -544,7 +544,8 @@ class OutsyRepository(
                 status = JoinRequestStatus.PENDING
             )
             dao.upsertJoinRequest(req.toEntity())
-            persistNotification(OutsyNotification(
+            persistNotification(
+                OutsyNotification(
                     id = "notif_${UUID.randomUUID().toString().take(8)}",
                     type = NotificationType.JOIN_REQUEST_RECEIVED,
                     title = "Join Request Sent",
@@ -552,7 +553,9 @@ class OutsyRepository(
                     activityId = activity.id,
                     isRead = false,
                     createdAtLabel = "Just now"
-                ), user.id)
+                ),
+                user.id
+            )
             val session = prefs.sessionPrefs.first()
             if (isAppwriteConfigured && !session.isDemoSession) {
                 try {
