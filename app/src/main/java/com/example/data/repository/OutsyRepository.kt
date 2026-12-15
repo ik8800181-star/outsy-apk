@@ -178,8 +178,8 @@ class OutsyRepository(
                 val publicProfiles = appwriteData.listPublicProfiles()
                 if (publicProfiles.isNotEmpty()) dao.insertProfiles(publicProfiles.map { it.toEntity() })
                 val remoteActivities = appwriteData.listActivities()
+                dao.clearDemoActivities()
                 if (remoteActivities.isNotEmpty()) {
-                    dao.clearDemoActivities()
                     dao.insertActivities(remoteActivities.map { it.toEntity() })
                 }
                 val remoteRequests = appwriteData.listJoinRequests(session.currentUserId)
