@@ -427,6 +427,24 @@ class OutsyRepository(
                 isRead = false,
                 createdAtLabel = "Just now"
             ), activity.hostId)
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            dao.observeMembers().first().filter { it.activityId == activity.id && it.userId != activity.hostId }
+                .forEach { member ->
+                    try {
+                        appwriteData.createNotification(
+                            member.userId,
+                            OutsyNotification(
+                                id = "notif_" + UUID.randomUUID().toString().take(8),
+                                type = NotificationType.ACTIVITY_CANCELLED,
+                                title = "Activity Cancelled",
+                                message = activity.title + " has been cancelled by the host.",
+                                activityId = activity.id
+                            )
+                        )
+                    } catch (_: Exception) { }
+                }
+        }
     }
 
     suspend fun toggleSaveActivity(activityId: String, currentlySaved: Boolean) = withContext(Dispatchers.IO) {
