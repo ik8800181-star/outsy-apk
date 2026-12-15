@@ -5,6 +5,14 @@ package com.example.domain.quest
  * These models are deliberately independent of the existing OutsyActivity model.
  */
 
+data class DayQuestUserState(
+    val completedQuestIds: Set<String> = emptySet(),
+    val skillLevels: Map<String, Int> = emptyMap(),
+    val questScores: Map<String, Int> = emptyMap(),
+    val xp: Int = 0,
+    val assessmentCompleted: Boolean = false
+)
+
 enum class SkillArea(val title: String) {
     COMMUNICATION("Communication"),
     PROBLEM_SOLVING("Problem-solving"),
