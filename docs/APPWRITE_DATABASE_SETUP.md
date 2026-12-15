@@ -19,7 +19,7 @@ In Appwrite Console, open **API keys → Create API key**. Give it only the scop
 - `buckets.read`
 - `buckets.write`
 
-If the Console presents different scope names, use the equivalent read/write scopes for Tables and Columns. Do not use this key in the Android app.
+If the Console presents different scope names, use the equivalent read/write scopes for Tables, Columns, and Storage buckets. Do not use this key in the Android app.
 
 ## 2. Run locally
 
@@ -70,6 +70,6 @@ node setup-appwrite.cjs
 - `team_missions`
 - `team_mission_contributions`
 
-All new columns are initially optional. The setup script enables row security and adds authenticated-user Create permission to the tables. It grants table-level Read only to `activities` and `outsy_activity_attendees` for signed-in discovery; private data is stored in owner-only `profiles` rows or row-scoped join requests. It also creates the `outsy-media` Storage bucket for user-uploaded images. Uploaded image files are readable publicly so they can render in activity cards; updates and deletes remain owner-scoped.
+All new columns are initially optional. The setup script enables row security and adds authenticated-user Create permission to the tables. It grants table-level Read only to `activities`, `outsy_activity_attendees`, `public_profiles`, `team_missions`, and `team_mission_contributions` for signed-in discovery and collaboration. Private saved items, notifications, blocked-user lists, and DayQuest progress are stored in owner-only `profiles` rows; individual join-request details are row-scoped. It also creates the `outsy-media` Storage bucket for user-uploaded images. Uploaded image files are readable publicly so they can render in activity cards; updates and deletes remain owner-scoped.
 
 The script is a schema bootstrap and permission setup. The Android repository now uses Appwrite for the main activity and social data paths, plus Appwrite Storage and DayQuest profile state. Live account, permission, upload and multi-user flows still require end-to-end testing in the Appwrite project.
