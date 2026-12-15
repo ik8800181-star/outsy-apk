@@ -226,6 +226,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.ensureDemoDataSeeded()
             if (repository.sessionPrefs.first().isLoggedIn) {
+                repository.syncFromSupabase()
                 _dayQuestState.value = repository.loadDayQuestState()
             }
             generateRecommendations()
