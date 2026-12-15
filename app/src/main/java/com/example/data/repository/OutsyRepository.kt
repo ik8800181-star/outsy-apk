@@ -175,6 +175,8 @@ class OutsyRepository(
                 if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
                 val remoteMembers = appwriteData.listParticipants()
                 if (remoteMembers.isNotEmpty()) dao.insertMembers(remoteMembers.map { it.toEntity() })
+                val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
+                if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
                 val saved = appwriteData.listSavedActivityIds(session.currentUserId)
                 saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
             } catch (_: Exception) {
@@ -659,10 +661,21 @@ class OutsyRepository(
 
     suspend fun markNotificationRead(id: String) = withContext(Dispatchers.IO) {
         dao.markNotificationRead(id)
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { appwriteData.markNotificationRead(id) } catch (_: Exception) { }
+        }
     }
 
     suspend fun markAllNotificationsRead() = withContext(Dispatchers.IO) {
         dao.markAllNotificationsRead()
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try {
+                appwriteData.listNotifications(session.currentUserId).filter { !it.isRead }
+                    .forEach { appwriteData.markNotificationRead(it.id) }
+            } catch (_: Exception) { }
+        }
     }
 
     suspend fun blockUser(userId: String, userName: String) = withContext(Dispatchers.IO) {
