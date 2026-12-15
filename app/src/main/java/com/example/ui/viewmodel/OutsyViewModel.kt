@@ -249,6 +249,21 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun submitDayQuestTeamContribution(roleId: String, contribution: String) {
+        if (contribution.isBlank()) {
+            _localState.update { it.copy(statusMessage = "Add a short description of your contribution first.") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repository.submitDayQuestTeamContribution(roleId, contribution)
+                _localState.update { it.copy(statusMessage = "Team mission contribution submitted.") }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Could not submit your contribution. Please try again.") }
+            }
+        }
+    }
+
     fun submitDayQuestQuest(questId: String, checkedCriteria: Set<String>) {
         viewModelScope.launch {
             val quest = DayQuestCatalog.starterQuests.firstOrNull { it.id == questId } ?: return@launch
