@@ -56,6 +56,7 @@ const schemas = {
     ["profilePublic", "boolean"], ["hostedCount", "integer"],
     ["joinedCount", "integer"], ["savedActivitiesJson", "text"],
     ["notificationsJson", "text"], ["blockedUsersJson", "text"],
+    ["dayQuestStateJson", "text"],
   ],
   activities: [
     ["creatorId", "varchar", 64], ["title", "varchar", 160],
