@@ -8,7 +8,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { Client, TablesDB, Query } = require("node-appwrite");
+const { Client, TablesDB, Query, Permission, Role } = require("node-appwrite");
 
 function loadEnvFile() {
   const file = path.resolve(process.cwd(), ".env");
@@ -265,6 +265,26 @@ async function main() {
   for (const [tableId, columns] of Object.entries(schemas)) {
     await ensureTable(tableId, columns);
   }
+
+  // Appwrite requires table-level Create permission before a signed-in client
+  // can create rows with narrower per-row permissions. Preserve all existing
+  // permissions and add only Create for authenticated users.
+  const createPermission = Permission.create(Role.users());
+  const visibleTables = await listTables();
+  for (const tableId of Object.keys(schemas)) {
+    const table = visibleTables.find((item) => item.$id === tableId);
+    if (!table) continue; // A known hidden-ID conflict is safely skipped above.
+    const existingPermissions = table.$permissions || table.permissions || [];
+    if (existingPermissions.includes(createPermission)) continue;
+    await tablesDB.updateTable({
+      databaseId: CONFIG.databaseId,
+      tableId,
+      permissions: [...existingPermissions, createPermission],
+      rowSecurity: true,
+    });
+    console.log("  Enabled authenticated row creation:", tableId);
+  }
+
   console.log("\nSchema setup requests completed.");
   console.log("Note: new tables have row security enabled and no public permissions.");
   console.log("Next: verify columns in Console, then configure least-privilege user permissions.");
