@@ -14,6 +14,8 @@ import com.example.data.local.UserSessionPrefs
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.remote.AppwriteAuthService
+import com.example.data.remote.AppwriteClientProvider
+import com.example.data.remote.AppwriteConfig
 import com.example.data.remote.AppwriteDataService
 import com.example.data.remote.SupabaseActivityDto
 import com.example.data.remote.SupabaseActivityMemberDto
@@ -46,6 +48,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
+import io.appwrite.ID
+import io.appwrite.Permission
+import io.appwrite.Role
+import io.appwrite.models.InputFile
 
 sealed class AuthResult {
     data class Success(val userId: String, val mode: BackendMode) : AuthResult()
@@ -250,15 +256,37 @@ class OutsyRepository(
 
     suspend fun uploadImageIfRemote(bucket: String, uri: Uri, ownerId: String): String = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: return@withContext uri.toString()
+        val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+        val extension = when {
+            mimeType.contains("png", ignoreCase = true) -> "png"
+            mimeType.contains("webp", ignoreCase = true) -> "webp"
+            else -> "jpg"
+        }
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            return@withContext try {
+                val fileName = "outsy_${UUID.randomUUID()}.$extension"
+                val file = AppwriteClientProvider.storage.createFile(
+                    bucketId = "outsy-media",
+                    fileId = ID.unique(),
+                    file = InputFile.fromBytes(bytes, fileName, mimeType),
+                    permissions = listOf(
+                        Permission.read(Role.any()),
+                        Permission.update(Role.user(ownerId)),
+                        Permission.delete(Role.user(ownerId))
+                    )
+                )
+                "${AppwriteConfig.endpoint}/storage/buckets/outsy-media/files/${file.id}/view?project=${AppwriteConfig.projectId}"
+            } catch (_: Exception) {
+                uri.toString()
+            }
+        }
         if (!isSupabaseConfigured || session.isDemoSession || session.accessToken.isBlank()) {
             return@withContext uri.toString()
         }
         return@withContext try {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return@withContext uri.toString()
-            val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
-            val ext = if (mimeType.contains("png")) "png" else "jpg"
-            val objectPath = "$ownerId/${UUID.randomUUID()}.$ext"
+            val objectPath = "$ownerId/${UUID.randomUUID()}.$extension"
             val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
             val resp = supabaseApi!!.uploadImage(
                 apiKey = SupabaseConfig.supabaseAnonKey,
@@ -267,11 +295,7 @@ class OutsyRepository(
                 objectPath = objectPath,
                 fileBody = body
             )
-            if (resp.isSuccessful) {
-                SupabaseConfig.publicStorageUrl(bucket, objectPath)
-            } else {
-                uri.toString()
-            }
+            if (resp.isSuccessful) SupabaseConfig.publicStorageUrl(bucket, objectPath) else uri.toString()
         } catch (_: Exception) {
             uri.toString()
         }
