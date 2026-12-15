@@ -35,7 +35,7 @@ import com.example.ui.viewmodel.OutsyUiState
 fun DayQuestScreen(
     state: OutsyUiState,
     onSubmitAssessment: (Map<String, Int>) -> Unit,
-    onSubmitQuest: (String, Set<String>) -> Unit,
+    onSubmitQuest: (String, Set<String>, String) -> Unit,
     onSubmitTeamMission: (String, String) -> Unit
 ) {
     var answers by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -123,8 +123,9 @@ fun DayQuestScreen(
                     quest = quest,
                     isCompleted = quest.id in completed,
                     score = state.dayQuestState.questScores[quest.id],
+                    lastResponse = state.dayQuestState.questResponses[quest.id].orEmpty(),
                     isUnlocked = quest.prerequisiteQuestIds.all { it in completed },
-                    onSubmit = { checked -> onSubmitQuest(quest.id, checked) }
+                    onSubmit = { checked, response -> onSubmitQuest(quest.id, checked, response) }
                 )
             }
         }
@@ -170,10 +171,12 @@ private fun DayQuestCard(
     quest: DayQuest,
     isCompleted: Boolean,
     score: Int?,
+    lastResponse: String,
     isUnlocked: Boolean,
-    onSubmit: (Set<String>) -> Unit
+    onSubmit: (Set<String>, String) -> Unit
 ) {
     var checked by remember(quest.id) { mutableStateOf(setOf<String>()) }
+    var response by remember(quest.id, lastResponse) { mutableStateOf(lastResponse) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,12 +213,19 @@ private fun DayQuestCard(
                         }
                     }
                 }
+                OutlinedTextField(
+                    value = response,
+                    onValueChange = { response = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Your response or evidence") },
+                    minLines = 2
+                )
                 if (score != null) {
                     Text("Last self-review: ${score}%", style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
-                    onClick = { onSubmit(checked) },
-                    enabled = checked.isNotEmpty(),
+                    onClick = { onSubmit(checked, response) },
+                    enabled = checked.isNotEmpty() && response.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (isCompleted) "Review again" else "Submit self-review")
