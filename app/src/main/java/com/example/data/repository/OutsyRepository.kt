@@ -392,7 +392,14 @@ class OutsyRepository(
         } else {
             dao.saveActivity(SavedActivityEntity(activityId))
         }
-        if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try {
+                if (currentlySaved) appwriteData.unsaveActivityForUser(session.currentUserId, activityId)
+                else appwriteData.saveActivityForUser(session.currentUserId, activityId)
+            } catch (_: Exception) {
+                // Keep local saved state available offline.
+            }
+        } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 val bearer = "Bearer ${session.accessToken}"
                 if (currentlySaved) {
@@ -469,7 +476,13 @@ class OutsyRepository(
                 ).toEntity()
             )
             val session = prefs.sessionPrefs.first()
-            if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+            if (isAppwriteConfigured && !session.isDemoSession) {
+                try {
+                    appwriteData.createJoinRequest(req, activity.hostId)
+                } catch (_: Exception) {
+                    // Retain the request locally if the device is offline.
+                }
+            } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
                 try {
                     supabaseApi!!.createJoinRequest(
                         SupabaseConfig.supabaseAnonKey,
@@ -549,7 +562,9 @@ class OutsyRepository(
         )
 
         val session = prefs.sessionPrefs.first()
-        if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { appwriteData.updateJoinRequest(request.id, newStatus) } catch (_: Exception) { }
+        } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 val bearer = "Bearer ${session.accessToken}"
                 supabaseApi!!.updateJoinRequestStatus(
