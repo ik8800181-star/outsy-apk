@@ -8,7 +8,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { Client, TablesDB, Query, Permission, Role } = require("node-appwrite");
+const { Client, TablesDB, Storage, Query, Permission, Role } = require("node-appwrite");
 
 function loadEnvFile() {
   const file = path.resolve(process.cwd(), ".env");
@@ -42,6 +42,7 @@ const client = new Client()
   .setProject(CONFIG.projectId)
   .setKey(CONFIG.apiKey);
 const tablesDB = new TablesDB(client);
+const storage = new Storage(client);
 
 // All columns are optional initially to avoid blocking existing app data.
 // Tighten required fields and permissions after the repository's data mapping is verified.
@@ -258,6 +259,33 @@ async function ensureTable(tableId, columns) {
   }
 }
 
+async function ensureMediaBucket() {
+  const bucketId = "outsy-media";
+  const buckets = await storage.listBuckets();
+  if ((buckets.buckets || []).some((bucket) => bucket.$id === bucketId)) {
+    console.log("Storage bucket already exists:", bucketId);
+    return;
+  }
+  try {
+    await storage.createBucket({
+      bucketId,
+      name: "Outsy Media",
+      permissions: [Permission.create(Role.users())],
+      fileSecurity: true,
+      maximumFileSize: 10 * 1024 * 1024,
+      allowedFileExtensions: ["jpg", "jpeg", "png", "webp"],
+      enabled: true,
+    });
+    console.log("Created private-upload media bucket:", bucketId);
+  } catch (error) {
+    if (error.code === 409 || /already exists|requested ID/i.test(error.message || "")) {
+      console.warn("Storage bucket ID already exists but is not visible; image uploads may need Console inspection.");
+      return;
+    }
+    throw error;
+  }
+}
+
 async function main() {
   console.log("Outsy Appwrite schema setup");
   console.log("Project:", CONFIG.projectId);
@@ -293,6 +321,8 @@ async function main() {
     });
     console.log("  Applied least-privilege table permissions:", tableId);
   }
+
+  await ensureMediaBucket();
 
   console.log("\nSchema setup requests completed.");
   console.log("Note: new tables have row security enabled and no public permissions.");
