@@ -2,6 +2,7 @@ package com.example.data.remote
 
 import com.example.domain.model.ActivityCategory
 import com.example.domain.quest.DayQuestUserState
+import com.example.domain.quest.DayQuestCatalog
 import com.example.domain.model.ActivityMember
 import com.example.domain.model.EnergyLevel
 import com.example.domain.model.JoinRequest
@@ -335,6 +336,42 @@ class AppwriteDataService {
         return result
     }
 
+    suspend fun submitTeamMissionContribution(userId: String, roleId: String, contribution: String) {
+        val mission = DayQuestCatalog.starterTeamMission
+        try {
+            db.getRow(DATABASE_ID, TEAM_MISSIONS, mission.id)
+        } catch (_: Exception) {
+            try {
+                val owner = Role.user(userId)
+                db.createRow(
+                    DATABASE_ID, TEAM_MISSIONS, mission.id,
+                    mapOf(
+                        "creatorId" to userId,
+                        "title" to mission.title,
+                        "description" to mission.brief,
+                        "status" to "active",
+                        "maxParticipants" to mission.roles.size,
+                        "createdAt" to timestamp(System.currentTimeMillis())
+                    ),
+                    listOf(Permission.read(Role.users()), Permission.update(owner), Permission.delete(owner))
+                )
+            } catch (_: Exception) { }
+        }
+        val owner = Role.user(userId)
+        db.createRow(
+            DATABASE_ID, TEAM_CONTRIBUTIONS, ID.unique(),
+            mapOf(
+                "missionId" to mission.id,
+                "userId" to userId,
+                "role" to roleId,
+                "contribution" to contribution.trim(),
+                "status" to "submitted",
+                "submittedAt" to timestamp(System.currentTimeMillis())
+            ),
+            listOf(Permission.read(Role.users()), Permission.update(owner), Permission.delete(owner))
+        )
+    }
+
     suspend fun loadDayQuestState(userId: String): DayQuestUserState {
         return try {
             val raw = db.getRow(DATABASE_ID, PROFILES, userId).data["dayQuestStateJson"] as? String ?: "{}"
@@ -415,5 +452,7 @@ class AppwriteDataService {
         private const val BLOCKED_USERS = "blocked_users"
         private const val REPORTS = "reports"
         private const val FEEDBACK = "feedback"
+        private const val TEAM_MISSIONS = "team_missions"
+        private const val TEAM_CONTRIBUTIONS = "team_mission_contributions"
     }
 }
