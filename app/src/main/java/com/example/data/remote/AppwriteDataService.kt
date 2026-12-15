@@ -160,36 +160,21 @@ class AppwriteDataService {
     }
 
     suspend fun blockUser(ownerId: String, userId: String, userName: String) {
-        val owner = Role.user(ownerId)
-        db.createRow(
-            DATABASE_ID, BLOCKED_USERS, ID.unique(),
-            mapOf(
-                "ownerId" to ownerId,
-                "userId" to userId,
-                "userName" to userName,
-                "createdAt" to timestamp(System.currentTimeMillis())
-            ),
-            listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
-        )
+        val rows = profileObjectList(ownerId, "blockedUsersJson").toMutableList()
+        rows.removeAll { it.optString("userId") == userId }
+        rows.add(org.json.JSONObject().put("userId", userId).put("userName", userName))
+        db.updateRow(DATABASE_ID, PROFILES, ownerId, mapOf("blockedUsersJson" to org.json.JSONArray(rows).toString()))
     }
 
-    suspend fun listBlockedUsers(ownerId: String): List<Pair<String, String>> {
-        val rows = db.listRows(
-            DATABASE_ID, BLOCKED_USERS,
-            listOf(Query.equal("ownerId", ownerId), Query.limit(100))
-        )
-        return rows.rows.mapNotNull { row ->
-            val userId = row.data["userId"] as? String ?: return@mapNotNull null
-            userId to (row.data["userName"] as? String ?: "")
+    suspend fun listBlockedUsers(ownerId: String): List<Pair<String, String>> =
+        profileObjectList(ownerId, "blockedUsersJson").mapNotNull { obj ->
+            val id = obj.optString("userId").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            id to obj.optString("userName")
         }
-    }
 
     suspend fun unblockUser(ownerId: String, userId: String) {
-        val rows = db.listRows(
-            DATABASE_ID, BLOCKED_USERS,
-            listOf(Query.equal("ownerId", ownerId), Query.equal("userId", userId), Query.limit(100))
-        )
-        rows.rows.forEach { db.deleteRow(DATABASE_ID, BLOCKED_USERS, it.id) }
+        val rows = profileObjectList(ownerId, "blockedUsersJson").filterNot { it.optString("userId") == userId }
+        db.updateRow(DATABASE_ID, PROFILES, ownerId, mapOf("blockedUsersJson" to org.json.JSONArray(rows).toString()))
     }
 
     suspend fun submitReport(reporterId: String, targetType: String, targetId: String, reason: String, details: String) {
