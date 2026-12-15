@@ -292,8 +292,7 @@ class OutsyRepository(
                         role = "host"
                     )
                 )
-                dao.upsertNotification(
-                    OutsyNotification(
+                persistNotification(OutsyNotification(
                         id = "notif_${UUID.randomUUID().toString().take(8)}",
                         type = NotificationType.ACTIVITY_REMINDER,
                         title = "Activity Published",
@@ -301,11 +300,9 @@ class OutsyRepository(
                         activityId = finalActivity.id,
                         isRead = false,
                         createdAtLabel = "Just now"
-                    ).toEntity()
-                )
+                    ), finalActivity.hostId)
             } else {
-                dao.upsertNotification(
-                    OutsyNotification(
+                persistNotification(OutsyNotification(
                         id = "notif_${UUID.randomUUID().toString().take(8)}",
                         type = NotificationType.ACTIVITY_UPDATED,
                         title = "Activity Updated",
@@ -313,8 +310,7 @@ class OutsyRepository(
                         activityId = finalActivity.id,
                         isRead = false,
                         createdAtLabel = "Just now"
-                    ).toEntity()
-                )
+                    ), finalActivity.hostId)
             }
 
             if (isAppwriteConfigured && !session.isDemoSession) {
@@ -384,8 +380,7 @@ class OutsyRepository(
     suspend fun cancelActivity(activity: OutsyActivity) = withContext(Dispatchers.IO) {
         val updated = activity.copy(isCancelled = true)
         saveOrUpdateActivity(updated, isEdit = true)
-        dao.upsertNotification(
-            OutsyNotification(
+        persistNotification(OutsyNotification(
                 id = "notif_${UUID.randomUUID().toString().take(8)}",
                 type = NotificationType.ACTIVITY_CANCELLED,
                 title = "Activity Cancelled",
@@ -393,8 +388,7 @@ class OutsyRepository(
                 activityId = activity.id,
                 isRead = false,
                 createdAtLabel = "Just now"
-            ).toEntity()
-        )
+            ), activity.hostId)
     }
 
     suspend fun toggleSaveActivity(activityId: String, currentlySaved: Boolean) = withContext(Dispatchers.IO) {
@@ -459,8 +453,7 @@ class OutsyRepository(
             activity.copy(currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants))
                 .toEntity()
         )
-        dao.upsertNotification(
-            OutsyNotification(
+        persistNotification(OutsyNotification(
                 id = "notif_${UUID.randomUUID().toString().take(8)}",
                 type = NotificationType.NEW_PARTICIPANT,
                 title = "Joined Activity",
@@ -468,8 +461,7 @@ class OutsyRepository(
                 activityId = activity.id,
                 isRead = false,
                 createdAtLabel = "Just now"
-            ).toEntity()
-        )
+            ), user.id)
     }
 
     suspend fun requestToJoin(activity: OutsyActivity, user: UserProfile, note: String) =
@@ -486,8 +478,7 @@ class OutsyRepository(
                 status = JoinRequestStatus.PENDING
             )
             dao.upsertJoinRequest(req.toEntity())
-            dao.upsertNotification(
-                OutsyNotification(
+            persistNotification(OutsyNotification(
                     id = "notif_${UUID.randomUUID().toString().take(8)}",
                     type = NotificationType.JOIN_REQUEST_RECEIVED,
                     title = "Join Request Sent",
@@ -495,8 +486,7 @@ class OutsyRepository(
                     activityId = activity.id,
                     isRead = false,
                     createdAtLabel = "Just now"
-                ).toEntity()
-            )
+                ), user.id)
             val session = prefs.sessionPrefs.first()
             if (isAppwriteConfigured && !session.isDemoSession) {
                 try {
@@ -580,8 +570,7 @@ class OutsyRepository(
             )
         }
 
-        dao.upsertNotification(
-            OutsyNotification(
+        persistNotification(OutsyNotification(
                 id = "notif_${UUID.randomUUID().toString().take(8)}",
                 type = if (accept) NotificationType.JOIN_REQUEST_ACCEPTED else NotificationType.JOIN_REQUEST_REJECTED,
                 title = if (accept) "Request Accepted" else "Request Declined",
@@ -593,8 +582,7 @@ class OutsyRepository(
                 activityId = activity.id,
                 isRead = false,
                 createdAtLabel = "Just now"
-            ).toEntity()
-        )
+            ), request.requesterId)
 
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
@@ -659,6 +647,14 @@ class OutsyRepository(
                 )
             } catch (_: Exception) {
             }
+        }
+    }
+
+    private suspend fun persistNotification(notification: OutsyNotification, recipientId: String) {
+        dao.upsertNotification(notification.toEntity())
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { appwriteData.createNotification(recipientId, notification) } catch (_: Exception) { }
         }
     }
 
