@@ -775,6 +775,8 @@ class OutsyRepository(
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
             appwriteData.submitTeamMissionContribution(session.currentUserId, roleId, contribution)
+        } else {
+            throw IllegalStateException("Sign in with an Appwrite account to submit a shared team contribution.")
         }
     }
 
