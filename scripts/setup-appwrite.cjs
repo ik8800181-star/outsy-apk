@@ -93,7 +93,7 @@ const schemas = {
     ["relatedId", "varchar", 64], ["isRead", "boolean"],
     ["createdAt", "datetime"], ["message", "text"], ["activityId", "varchar", 64],
   ],
-  activity_participants: [
+  outsy_activity_attendees: [
     ["activityId", "varchar", 64], ["userId", "varchar", 64],
     ["userName", "varchar", 120], ["username", "varchar", 60],
     ["avatarUrl", "url"], ["role", "varchar", 30], ["createdAt", "datetime"],
