@@ -185,7 +185,14 @@ class OutsyRepository(
                 val remoteRequests = appwriteData.listJoinRequests(session.currentUserId)
                 if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
                 val remoteMembers = appwriteData.listParticipants()
-                if (remoteMembers.isNotEmpty()) dao.insertMembers(remoteMembers.map { it.toEntity() })
+                if (remoteMembers.isNotEmpty()) {
+                    dao.insertMembers(remoteMembers.map { it.toEntity() })
+                    val counts = remoteMembers.groupingBy { it.activityId }.eachCount()
+                    remoteActivities.forEach { activity ->
+                        val count = counts[activity.id] ?: 0
+                        dao.upsertActivity(activity.copy(currentParticipants = count.coerceAtLeast(1)).toEntity())
+                    }
+                }
                 val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
                 if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
                 dao.clearBlockedUsers()
