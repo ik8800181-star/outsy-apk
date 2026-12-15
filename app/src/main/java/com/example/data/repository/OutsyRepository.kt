@@ -173,6 +173,8 @@ class OutsyRepository(
                 }
                 val remoteRequests = appwriteData.listJoinRequests()
                 if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
+                val remoteMembers = appwriteData.listParticipants()
+                if (remoteMembers.isNotEmpty()) dao.insertMembers(remoteMembers.map { it.toEntity() })
                 val saved = appwriteData.listSavedActivityIds(session.currentUserId)
                 saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
             } catch (_: Exception) {
@@ -313,6 +315,11 @@ class OutsyRepository(
             if (isAppwriteConfigured && !session.isDemoSession) {
                 try {
                     appwriteData.saveActivity(finalActivity, isEdit)
+                    if (!isEdit) appwriteData.addParticipant(
+                        finalActivity.id,
+                        ActivityMember(finalActivity.id, finalActivity.hostId, finalActivity.hostName, finalActivity.hostUsername, finalActivity.hostAvatarUrl, "host"),
+                        finalActivity.hostId
+                    )
                 } catch (e: Exception) {
                     return@withContext Result.failure(e)
                 }
@@ -433,6 +440,16 @@ class OutsyRepository(
                 role = "member"
             )
         )
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try {
+                appwriteData.addParticipant(
+                    activity.id,
+                    ActivityMember(activity.id, user.id, user.name, user.username, user.avatarUrl, "member"),
+                    activity.hostId
+                )
+            } catch (_: Exception) { }
+        }
         dao.upsertActivity(
             activity.copy(currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants))
                 .toEntity()
@@ -501,6 +518,10 @@ class OutsyRepository(
 
     suspend fun leaveActivity(activity: OutsyActivity, userId: String) = withContext(Dispatchers.IO) {
         dao.removeMember(activity.id, userId)
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { appwriteData.removeParticipant(activity.id, userId) } catch (_: Exception) { }
+        }
         dao.upsertActivity(
             activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1))
                 .toEntity()
@@ -538,6 +559,15 @@ class OutsyRepository(
                     role = "member"
                 )
             )
+            if (isAppwriteConfigured) {
+                try {
+                    appwriteData.addParticipant(
+                        activity.id,
+                        ActivityMember(activity.id, request.requesterId, request.requesterName, request.requesterUsername, request.requesterAvatarUrl, "member"),
+                        activity.hostId
+                    )
+                } catch (_: Exception) { }
+            }
             dao.upsertActivity(
                 activity.copy(
                     currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants)
@@ -588,6 +618,10 @@ class OutsyRepository(
     suspend fun removeParticipant(activity: OutsyActivity, memberUserId: String) = withContext(Dispatchers.IO) {
         if (memberUserId == activity.hostId) return@withContext
         dao.removeMember(activity.id, memberUserId)
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { appwriteData.removeParticipant(activity.id, memberUserId) } catch (_: Exception) { }
+        }
         dao.upsertActivity(
             activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1)).toEntity()
         )
