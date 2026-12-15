@@ -267,6 +267,9 @@ class AppwriteDataService {
             ),
             listOf(Permission.read(requester), Permission.read(host), Permission.update(host), Permission.delete(requester), Permission.delete(host))
         )
+        val requestIds = rowStringList(ACTIVITIES, request.activityId, "joinRequestIdsJson").toMutableSet()
+        requestIds.add(request.id)
+        db.updateRow(DATABASE_ID, ACTIVITIES, request.activityId, mapOf("joinRequestIdsJson" to org.json.JSONArray(requestIds).toString()))
     }
 
     suspend fun updateJoinRequest(requestId: String, status: JoinRequestStatus) {
@@ -276,25 +279,39 @@ class AppwriteDataService {
         )
     }
 
-    suspend fun listJoinRequests(): List<JoinRequest> {
-        val response = db.listRows(DATABASE_ID, JOIN_REQUESTS, listOf(Query.limit(100)))
-        return response.rows.map { row ->
-            val d = row.data
-            JoinRequest(
-                id = row.id,
-                activityId = d["activityId"] as? String ?: "",
-                activityTitle = d["activityTitle"] as? String ?: "",
-                requesterId = d["requesterId"] as? String ?: "",
-                requesterName = d["requesterName"] as? String ?: "",
-                requesterUsername = d["requesterUsername"] as? String ?: "",
-                requesterAvatarUrl = d["requesterAvatarUrl"] as? String,
-                note = d["message"] as? String ?: "",
-                status = JoinRequestStatus.entries.firstOrNull { it.name.equals(d["status"] as? String, true) }
-                    ?: JoinRequestStatus.PENDING,
-                createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
-            )
+    suspend fun listJoinRequests(hostId: String): List<JoinRequest> {
+        val hostedActivities = listActivities().filter { it.hostId == hostId }
+        val result = mutableListOf<JoinRequest>()
+        for (activity in hostedActivities) {
+            val requestIds = rowStringList(ACTIVITIES, activity.id, "joinRequestIdsJson")
+            for (requestId in requestIds) {
+                try {
+                    val row = db.getRow(DATABASE_ID, JOIN_REQUESTS, requestId)
+                    val d = row.data
+                    result.add(JoinRequest(
+                        id = row.id,
+                        activityId = d["activityId"] as? String ?: activity.id,
+                        activityTitle = d["activityTitle"] as? String ?: activity.title,
+                        requesterId = d["requesterId"] as? String ?: "",
+                        requesterName = d["requesterName"] as? String ?: "",
+                        requesterUsername = d["requesterUsername"] as? String ?: "",
+                        requesterAvatarUrl = d["requesterAvatarUrl"] as? String,
+                        note = d["message"] as? String ?: "",
+                        status = JoinRequestStatus.entries.firstOrNull { it.name.equals(d["status"] as? String, true) } ?: JoinRequestStatus.PENDING,
+                        createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
+                    ))
+                } catch (_: Exception) { }
+            }
         }
+        return result
     }
+
+    private suspend fun rowStringList(tableId: String, rowId: String, key: String): List<String> =
+        try {
+            val raw = db.getRow(DATABASE_ID, tableId, rowId).data[key] as? String ?: "[]"
+            val json = org.json.JSONArray(raw)
+            (0 until json.length()).map { json.getString(it) }
+        } catch (_: Exception) { emptyList() }
 
     private suspend fun profileStringList(userId: String, key: String): List<String> =
         try {
