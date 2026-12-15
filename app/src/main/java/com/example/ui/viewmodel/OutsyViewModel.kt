@@ -265,14 +265,15 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun submitDayQuestQuest(questId: String, checkedCriteria: Set<String>) {
+    fun submitDayQuestQuest(questId: String, checkedCriteria: Set<String>, responseText: String) {
         viewModelScope.launch {
             val quest = DayQuestCatalog.starterQuests.firstOrNull { it.id == questId } ?: return@launch
             val userId = uiState.value.currentUser.id
             val submission = QuestSubmission(
                 id = "dq_" + UUID.randomUUID().toString().take(10),
                 questId = questId,
-                userId = userId
+                userId = userId,
+                textResponse = responseText.trim()
             )
             val awarded = quest.criteria.associate { criterion ->
                 criterion.id to if (criterion.id in checkedCriteria) criterion.maxPoints else 0
@@ -290,6 +291,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 completedQuestIds = if (evaluation.passed) previous.completedQuestIds + questId else previous.completedQuestIds,
                 skillLevels = levels,
                 questScores = previous.questScores + (questId to evaluation.scorePercent),
+                questResponses = previous.questResponses + (questId to responseText.trim()),
                 xp = previous.xp + if (firstPass) quest.xpReward else 0
             )
             _dayQuestState.value = updated
