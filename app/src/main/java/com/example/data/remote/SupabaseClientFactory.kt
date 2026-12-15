@@ -19,6 +19,7 @@ object SupabaseConfig {
     val isConfigured: Boolean
         get() = supabaseUrl.startsWith("https://") &&
             !supabaseUrl.contains("YOUR_PROJECT_ID", ignoreCase = true) &&
+            !supabaseUrl.endsWith(".invalid", ignoreCase = true) &&
             supabaseAnonKey.isNotBlank() &&
             !supabaseAnonKey.contains("YOUR_SUPABASE_ANON_KEY", ignoreCase = true)
 
