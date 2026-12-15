@@ -110,7 +110,7 @@ class AppwriteAuthService {
 
     private fun profileData(profile: UserProfile, timestamp: String, xp: Int = 0, level: Int = 1, createdAt: String = timestamp): Map<String, Any?> = mapOf(
         "userId" to profile.id, "username" to profile.username, "fullName" to profile.name,
-        "bio" to profile.bio, "avatarUrl" to profile.avatarUrl, "xp" to xp, "level" to level,
+        "bio" to profile.bio, "avatarUrl" to profile.avatarUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }, "xp" to xp, "level" to level,
         "createdAt" to createdAt, "updatedAt" to timestamp, "email" to profile.email,
         "city" to profile.city, "interestsJson" to org.json.JSONArray(profile.interests).toString(),
         "shareLocation" to profile.shareLocation, "profilePublic" to profile.profilePublic,
