@@ -43,8 +43,8 @@ jobs:
           printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\n' > .env
           printf 'APPWRITE_PROJECT_ID=6b1bf73000391fdad2db\n' >> .env
           # Keep legacy fallback fields defined but empty; Appwrite is the active backend.
-          printf 'SUPABASE_URL=\n' >> .env
-          printf 'SUPABASE_ANON_KEY=\n' >> .env
+          printf 'SUPABASE_URL=https://supabase-disabled.invalid\n' >> .env
+          printf 'SUPABASE_ANON_KEY=disabled\n' >> .env
 
       - name: Validate Appwrite setup script
         run: node --check scripts/setup-appwrite.cjs
