@@ -188,10 +188,12 @@ class OutsyRepository(
                 if (remoteMembers.isNotEmpty()) dao.insertMembers(remoteMembers.map { it.toEntity() })
                 val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
                 if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
+                dao.clearBlockedUsers()
                 appwriteData.listBlockedUsers(session.currentUserId).forEach { (blockedId, blockedName) ->
                     dao.blockUser(BlockedUserEntity(userId = blockedId, userName = blockedName))
                 }
                 val saved = appwriteData.listSavedActivityIds(session.currentUserId)
+                dao.clearSavedActivities()
                 saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
             } catch (_: Exception) {
                 // Keep the Room cache available when Appwrite is temporarily unreachable.
