@@ -237,8 +237,11 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _localState.update { it.copy(isLoading = true, authError = null) }
             when (val res = repository.signIn(email, password)) {
-                is AuthResult.Success -> _localState.update {
+                is AuthResult.Success -> {
+                    repository.syncFromSupabase()
+                    _localState.update {
                     it.copy(isLoading = false, statusMessage = "Welcome back to Outsy!")
+                    }
                 }
                 is AuthResult.Error -> _localState.update {
                     it.copy(isLoading = false, authError = res.message)
@@ -258,6 +261,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             _localState.update { it.copy(isLoading = true, authError = null) }
             when (val res = repository.register(name, username, city, email, password)) {
                 is AuthResult.Success -> {
+                    repository.syncFromSupabase()
                     generateRecommendations()
                     _localState.update {
                         it.copy(
@@ -411,11 +415,15 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 isDemo = uiState.value.session.isDemoSession || !repository.isSupabaseConfigured,
                 isCancelled = existing?.isCancelled ?: false
             )
-            repository.saveOrUpdateActivity(activity, isEdit = existing != null)
+            val result = repository.saveOrUpdateActivity(activity, isEdit = existing != null)
             _localState.update {
                 it.copy(
                     isLoading = false,
-                    statusMessage = if (existing != null) "Activity updated!" else "Activity published to Discover!"
+                    statusMessage = if (result.isSuccess) {
+                        if (existing != null) "Activity updated!" else "Activity published to Discover!"
+                    } else {
+                        "Could not sync activity. Please check your connection and try again."
+                    }
                 )
             }
         }
