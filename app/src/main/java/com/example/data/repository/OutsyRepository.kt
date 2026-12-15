@@ -14,6 +14,7 @@ import com.example.data.local.UserSessionPrefs
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.remote.AppwriteAuthService
+import com.example.data.remote.AppwriteDataService
 import com.example.data.remote.SupabaseActivityDto
 import com.example.data.remote.SupabaseActivityMemberDto
 import com.example.data.remote.SupabaseApi
@@ -55,7 +56,8 @@ class OutsyRepository(
     private val db: OutsyDatabase = OutsyDatabase.getInstance(context),
     private val prefs: UserPreferencesManager = UserPreferencesManager(context),
     private val supabaseApi: SupabaseApi? = SupabaseClientFactory.createApi(),
-    private val appwriteAuth: AppwriteAuthService = AppwriteAuthService()
+    private val appwriteAuth: AppwriteAuthService = AppwriteAuthService(),
+    private val appwriteData: AppwriteDataService = AppwriteDataService()
 ) {
     private val dao = db.outsyDao()
 
@@ -162,6 +164,22 @@ class OutsyRepository(
     }
     suspend fun syncFromSupabase() = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try {
+                val remoteActivities = appwriteData.listActivities()
+                if (remoteActivities.isNotEmpty()) {
+                    dao.clearDemoActivities()
+                    dao.insertActivities(remoteActivities.map { it.toEntity() })
+                }
+                val remoteRequests = appwriteData.listJoinRequests()
+                if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
+                val saved = appwriteData.listSavedActivityIds(session.currentUserId)
+                saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
+            } catch (_: Exception) {
+                // Keep the Room cache available when Appwrite is temporarily unreachable.
+            }
+            return@withContext
+        }
         if (!isSupabaseConfigured || session.isDemoSession || session.accessToken.isBlank()) return@withContext
         val bearer = "Bearer ${session.accessToken}"
         try {
@@ -254,7 +272,7 @@ class OutsyRepository(
     suspend fun saveOrUpdateActivity(activity: OutsyActivity, isEdit: Boolean): Result<OutsyActivity> =
         withContext(Dispatchers.IO) {
             val session = prefs.sessionPrefs.first()
-            val finalActivity = activity.copy(isDemo = session.isDemoSession || !isSupabaseConfigured)
+            val finalActivity = activity.copy(isDemo = session.isDemoSession || (!isAppwriteConfigured && !isSupabaseConfigured))
             dao.upsertActivity(finalActivity.toEntity())
             if (!isEdit) {
                 dao.upsertMember(
@@ -292,7 +310,13 @@ class OutsyRepository(
                 )
             }
 
-            if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+            if (isAppwriteConfigured && !session.isDemoSession) {
+                try {
+                    appwriteData.saveActivity(finalActivity, isEdit)
+                } catch (e: Exception) {
+                    return@withContext Result.failure(e)
+                }
+            } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
                 try {
                     val dto = SupabaseActivityDto(
                         id = finalActivity.id,
