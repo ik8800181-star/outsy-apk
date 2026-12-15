@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import com.example.domain.model.ActivityCategory
+import com.example.domain.quest.DayQuestUserState
 import com.example.domain.model.ActivityMember
 import com.example.domain.model.EnergyLevel
 import com.example.domain.model.JoinRequest
@@ -332,6 +333,41 @@ class AppwriteDataService {
             }
         }
         return result
+    }
+
+    suspend fun loadDayQuestState(userId: String): DayQuestUserState {
+        return try {
+            val raw = db.getRow(DATABASE_ID, PROFILES, userId).data["dayQuestStateJson"] as? String ?: "{}"
+            val json = org.json.JSONObject(raw)
+            val completedJson = json.optJSONArray("completedQuestIds") ?: org.json.JSONArray()
+            val levelsJson = json.optJSONObject("skillLevels") ?: org.json.JSONObject()
+            val scoresJson = json.optJSONObject("questScores") ?: org.json.JSONObject()
+            val completed = (0 until completedJson.length()).map { completedJson.getString(it) }.toSet()
+            val levels = levelsJson.keys().asSequence().associateWith { levelsJson.optInt(it, 1) }
+            val scores = scoresJson.keys().asSequence().associateWith { scoresJson.optInt(it, 0) }
+            DayQuestUserState(
+                completedQuestIds = completed,
+                skillLevels = levels,
+                questScores = scores,
+                xp = json.optInt("xp", 0),
+                assessmentCompleted = json.optBoolean("assessmentCompleted", false)
+            )
+        } catch (_: Exception) { DayQuestUserState() }
+    }
+
+    suspend fun saveDayQuestState(userId: String, state: DayQuestUserState) {
+        val completed = org.json.JSONArray(state.completedQuestIds.toList())
+        val levels = org.json.JSONObject()
+        state.skillLevels.forEach { (key, value) -> levels.put(key, value) }
+        val scores = org.json.JSONObject()
+        state.questScores.forEach { (key, value) -> scores.put(key, value) }
+        val json = org.json.JSONObject()
+            .put("completedQuestIds", completed)
+            .put("skillLevels", levels)
+            .put("questScores", scores)
+            .put("xp", state.xp)
+            .put("assessmentCompleted", state.assessmentCompleted)
+        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("dayQuestStateJson" to json.toString()))
     }
 
     private suspend fun rowStringList(tableId: String, rowId: String, key: String): List<String> =
