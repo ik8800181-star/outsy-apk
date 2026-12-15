@@ -28,6 +28,14 @@ import com.example.domain.model.SkillLevel
 import com.example.domain.model.SocialPreference
 import com.example.domain.model.UserProfile
 import com.example.domain.recommendation.RecommendationProvider
+import com.example.domain.quest.AdaptiveQuestEngine
+import com.example.domain.quest.DayQuestCatalog
+import com.example.domain.quest.DayQuestUserState
+import com.example.domain.quest.QuestSubmission
+import com.example.domain.quest.RuleBasedQuestEvaluator
+import com.example.domain.quest.SkillAssessmentEngine
+import com.example.domain.quest.UserSkillProgress
+import com.example.domain.quest.QuestRecommendation
 import com.example.domain.recommendation.RuleBasedRecommendationEngine
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -37,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -61,7 +70,9 @@ data class OutsyUiState(
     val recommendations: List<ActivityRecommendation> = emptyList(),
     val activeRecommendationIndex: Int = 0,
     val authError: String? = null,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val dayQuestState: DayQuestUserState = DayQuestUserState(),
+    val dayQuestRecommendations: List<QuestRecommendation> = emptyList()
 ) {
     val unreadNotificationCount: Int
         get() = notifications.count { !it.isRead }
@@ -124,6 +135,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     private val recommendationProvider: RecommendationProvider = RuleBasedRecommendationEngine()
 
     private val _localState = MutableStateFlow(LocalUiHolders())
+    private val _dayQuestState = MutableStateFlow(DayQuestUserState())
 
     private data class LocalUiHolders(
         val isLoading: Boolean = false,
@@ -170,8 +182,9 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<OutsyUiState> = combine(
         coreDataFlow,
         socialDataFlow,
-        _localState
-    ) { core, social, local ->
+        _localState,
+        _dayQuestState
+    ) { core, social, local, questState ->
         val currentUser = core.profiles.firstOrNull { it.id == core.session.currentUserId }
             ?: DemoSeedData.demoCurrentUser.copy(city = core.session.selectedCity)
 
@@ -192,7 +205,16 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             recommendations = local.recommendations,
             activeRecommendationIndex = local.activeRecommendationIndex,
             authError = local.authError,
-            statusMessage = local.statusMessage
+            statusMessage = local.statusMessage,
+            dayQuestState = questState,
+            dayQuestRecommendations = AdaptiveQuestEngine().recommendNext(
+                quests = DayQuestCatalog.starterQuests,
+                progress = questState.skillLevels.map { (skillId, level) ->
+                    UserSkillProgress(userId = core.session.currentUserId, skillId = skillId, level = level)
+                },
+                completedQuestIds = questState.completedQuestIds,
+                availableMinutes = 120
+            )
         )
     }.stateIn(
         scope = viewModelScope,
@@ -203,6 +225,9 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.ensureDemoDataSeeded()
+            if (repository.sessionPrefs.first().isLoggedIn) {
+                _dayQuestState.value = repository.loadDayQuestState()
+            }
             generateRecommendations()
         }
     }
@@ -239,6 +264,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.signIn(email, password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
+                    refreshDayQuestState()
                     _localState.update {
                     it.copy(isLoading = false, statusMessage = "Welcome back to Outsy!")
                     }
@@ -262,6 +288,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.register(name, username, city, email, password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
+                    refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
                         it.copy(
