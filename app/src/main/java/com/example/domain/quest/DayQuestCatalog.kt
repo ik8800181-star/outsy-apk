@@ -6,14 +6,14 @@ package com.example.domain.quest
  */
 object DayQuestCatalog {
     val skills = listOf(
-        SkillDefinition("communication", "Communication", SkillArea.COMMUNICATION),
-        SkillDefinition("idea_structure", "Organising ideas", SkillArea.COMMUNICATION),
-        SkillDefinition("presentation", "Presentation", SkillArea.PRESENTATION, listOf("communication", "idea_structure")),
-        SkillDefinition("logic", "Logical reasoning", SkillArea.PROBLEM_SOLVING),
-        SkillDefinition("programming_basics", "Programming fundamentals", SkillArea.PROGRAMMING),
-        SkillDefinition("loops_conditions", "Loops and conditions", SkillArea.PROGRAMMING, listOf("programming_basics")),
-        SkillDefinition("creative_thinking", "Creative thinking", SkillArea.CREATIVITY),
-        SkillDefinition("digital_safety", "Digital safety", SkillArea.DIGITAL_SAFETY)
+        SkillDefinition("communication", "Communication", SkillArea.COMMUNICATION, "Express ideas clearly and listen actively."),
+        SkillDefinition("idea_structure", "Organising ideas", SkillArea.COMMUNICATION, "Arrange information into a clear, logical sequence."),
+        SkillDefinition("presentation", "Presentation", SkillArea.PRESENTATION, "Present information confidently to an audience.", listOf("communication", "idea_structure")),
+        SkillDefinition("logic", "Logical reasoning", SkillArea.PROBLEM_SOLVING, "Analyse evidence and solve problems step by step."),
+        SkillDefinition("programming_basics", "Programming fundamentals", SkillArea.PROGRAMMING, "Understand basic programming concepts and instructions."),
+        SkillDefinition("loops_conditions", "Loops and conditions", SkillArea.PROGRAMMING, "Use repetition and decisions in simple programs.", listOf("programming_basics")),
+        SkillDefinition("creative_thinking", "Creative thinking", SkillArea.CREATIVITY, "Generate original ideas and practical alternatives."),
+        SkillDefinition("digital_safety", "Digital safety", SkillArea.DIGITAL_SAFETY, "Recognise online risks and protect personal information.")
     )
 
     val assessmentQuestions = listOf(
