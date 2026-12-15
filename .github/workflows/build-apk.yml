@@ -8,6 +8,10 @@ on:
       - main
       - migration/appwrite-backend
 
+concurrency:
+  group: outsy-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
