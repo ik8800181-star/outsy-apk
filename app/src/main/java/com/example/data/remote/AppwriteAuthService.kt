@@ -24,7 +24,26 @@ class AppwriteAuthService {
         withContext(Dispatchers.IO) {
             account.createEmailPasswordSession(email.trim(), password)
             val user = account.get()
-            user to readProfile(user.id)
+            var profile = readProfile(user.id)
+            if (profile == null) {
+                profile = UserProfile(
+                    id = user.id,
+                    name = user.name.ifBlank { email.substringBefore("@") },
+                    username = email.substringBefore("@").lowercase(),
+                    email = user.email,
+                    city = "Lahore",
+                    bio = "Welcome to Outsy!"
+                )
+                val owner = Role.user(user.id)
+                tablesDB.createRow(
+                    databaseId = DATABASE_ID,
+                    tableId = PROFILES_TABLE_ID,
+                    rowId = user.id,
+                    data = profileData(profile, nowTimestamp()),
+                    permissions = listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
+                )
+            }
+            user to profile
         }
 
     suspend fun register(name: String, username: String, city: String, email: String, password: String): Pair<User<Map<String, Any>>, UserProfile> =
