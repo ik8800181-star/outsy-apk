@@ -281,6 +281,7 @@ async function ensureMediaBucket() {
       fileSecurity: true,
       maximumFileSize: 10 * 1024 * 1024,
       allowedFileExtensions: ["jpg", "jpeg", "png", "webp"],
+      stripMetadata: true,
       enabled: true,
     });
     console.log("Created private-upload media bucket:", bucketId);
