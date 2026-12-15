@@ -485,6 +485,16 @@ class OutsyRepository(
                     ActivityMember(activity.id, user.id, user.name, user.username, user.avatarUrl, "member"),
                     activity.hostId
                 )
+                appwriteData.createNotification(
+                    activity.hostId,
+                    OutsyNotification(
+                        id = "notif_" + UUID.randomUUID().toString().take(8),
+                        type = NotificationType.NEW_PARTICIPANT,
+                        title = "New participant",
+                        message = user.name + " joined " + activity.title + ".",
+                        activityId = activity.id
+                    )
+                )
             } catch (_: Exception) { }
         }
         dao.upsertActivity(
@@ -529,6 +539,16 @@ class OutsyRepository(
             if (isAppwriteConfigured && !session.isDemoSession) {
                 try {
                     appwriteData.createJoinRequest(req, activity.hostId)
+                    appwriteData.createNotification(
+                        activity.hostId,
+                        OutsyNotification(
+                            id = "notif_" + UUID.randomUUID().toString().take(8),
+                            type = NotificationType.JOIN_REQUEST_RECEIVED,
+                            title = "New join request",
+                            message = user.name + " asked to join " + activity.title + ".",
+                            activityId = activity.id
+                        )
+                    )
                 } catch (_: Exception) {
                     // Retain the request locally if the device is offline.
                 }
