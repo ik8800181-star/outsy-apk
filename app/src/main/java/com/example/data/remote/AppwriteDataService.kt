@@ -184,6 +184,17 @@ class AppwriteDataService {
         )
     }
 
+    suspend fun listBlockedUsers(ownerId: String): List<Pair<String, String>> {
+        val rows = db.listRows(
+            DATABASE_ID, BLOCKED_USERS,
+            listOf(Query.equal("ownerId", ownerId), Query.limit(100))
+        )
+        return rows.rows.mapNotNull { row ->
+            val userId = row.data["userId"] as? String ?: return@mapNotNull null
+            userId to (row.data["userName"] as? String ?: "")
+        }
+    }
+
     suspend fun unblockUser(ownerId: String, userId: String) {
         val rows = db.listRows(
             DATABASE_ID, BLOCKED_USERS,
