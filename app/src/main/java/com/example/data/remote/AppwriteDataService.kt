@@ -507,7 +507,7 @@ class AppwriteDataService {
             .put("questResponses", responses)
             .put("xp", state.xp)
             .put("assessmentCompleted", state.assessmentCompleted)
-        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("dayQuestStateJson" to json.toString()))
+        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("dayQuestStateJson" to json.toString(), "xp" to state.xp, "level" to (state.xp / 100 + 1)))
     }
 
     private suspend fun rowStringList(tableId: String, rowId: String, key: String): List<String> =
