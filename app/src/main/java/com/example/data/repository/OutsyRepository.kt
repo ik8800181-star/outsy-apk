@@ -771,6 +771,13 @@ class OutsyRepository(
         }
     }
 
+    suspend fun submitDayQuestTeamContribution(roleId: String, contribution: String) = withContext(Dispatchers.IO) {
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            appwriteData.submitTeamMissionContribution(session.currentUserId, roleId, contribution)
+        }
+    }
+
     suspend fun loadDayQuestState(): DayQuestUserState = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
