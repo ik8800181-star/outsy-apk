@@ -213,7 +213,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     UserSkillProgress(userId = core.session.currentUserId, skillId = skillId, level = level)
                 },
                 completedQuestIds = questState.completedQuestIds,
-                availableMinutes = 120
+                availableMinutes = local.imFreeQuery.availableMinutes
             )
         )
     }.stateIn(
