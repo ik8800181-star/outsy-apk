@@ -59,6 +59,13 @@ const schemas = {
     ["notificationsJson", "text"], ["blockedUsersJson", "text"],
     ["dayQuestStateJson", "text"],
   ],
+  public_profiles: [
+    ["userId", "varchar", 64], ["username", "varchar", 50],
+    ["fullName", "varchar", 120], ["bio", "text"], ["avatarUrl", "url"],
+    ["city", "varchar", 100], ["interestsJson", "text"],
+    ["shareLocation", "boolean"], ["profilePublic", "boolean"],
+    ["hostedCount", "integer"], ["joinedCount", "integer"], ["updatedAt", "datetime"],
+  ],
   activities: [
     ["creatorId", "varchar", 64], ["title", "varchar", 160],
     ["description", "text"], ["category", "varchar", 60],
@@ -308,7 +315,7 @@ async function main() {
     const requiredPermissions = [createPermission];
     // Activities and attendee rows are discoverable to signed-in users;
     // private rows in all other tables remain accessible only by row grants.
-    if (["activities", "outsy_activity_attendees", "team_missions", "team_mission_contributions"].includes(tableId)) {
+    if (["activities", "outsy_activity_attendees", "team_missions", "team_mission_contributions", "public_profiles"].includes(tableId)) {
       requiredPermissions.push(Permission.read(Role.users()));
     }
     const mergedPermissions = [...new Set([...existingPermissions, ...requiredPermissions])];
