@@ -9,6 +9,7 @@ import com.example.domain.model.JoinRequest
 import com.example.domain.model.JoinRequestStatus
 import com.example.domain.model.OutsyActivity
 import com.example.domain.model.OutsyNotification
+import com.example.domain.model.UserProfile
 import com.example.domain.model.NotificationType
 import com.example.domain.model.SkillLevel
 import io.appwrite.ID
@@ -28,6 +29,60 @@ import java.util.TimeZone
  */
 class AppwriteDataService {
     private val db: TablesDB get() = AppwriteClientProvider.tablesDB
+
+    suspend fun publishPublicProfile(profile: UserProfile) {
+        if (!profile.profilePublic) {
+            try { db.deleteRow(DATABASE_ID, PUBLIC_PROFILES, profile.id) } catch (_: Exception) { }
+            return
+        }
+        val owner = Role.user(profile.id)
+        val data = mapOf(
+            "userId" to profile.id,
+            "username" to profile.username,
+            "fullName" to profile.name,
+            "bio" to profile.bio,
+            "avatarUrl" to safeUrl(profile.avatarUrl),
+            "city" to profile.city,
+            "interestsJson" to org.json.JSONArray(profile.interests).toString(),
+            "shareLocation" to profile.shareLocation,
+            "profilePublic" to true,
+            "hostedCount" to profile.hostedCount,
+            "joinedCount" to profile.joinedCount,
+            "updatedAt" to timestamp(System.currentTimeMillis())
+        )
+        try {
+            db.updateRow(DATABASE_ID, PUBLIC_PROFILES, profile.id, data)
+        } catch (_: Exception) {
+            db.createRow(
+                DATABASE_ID, PUBLIC_PROFILES, profile.id, data,
+                listOf(Permission.read(Role.users()), Permission.update(owner), Permission.delete(owner))
+            )
+        }
+    }
+
+    suspend fun listPublicProfiles(): List<UserProfile> {
+        val rows = db.listRows(DATABASE_ID, PUBLIC_PROFILES, listOf(Query.limit(100)))
+        return rows.rows.map { row ->
+            val d = row.data
+            val interests = try {
+                val json = org.json.JSONArray(d["interestsJson"] as? String ?: "[]")
+                (0 until json.length()).map { json.getString(it) }
+            } catch (_: Exception) { emptyList() }
+            UserProfile(
+                id = row.id,
+                name = d["fullName"] as? String ?: "",
+                username = d["username"] as? String ?: "",
+                city = d["city"] as? String ?: "",
+                bio = d["bio"] as? String ?: "",
+                avatarUrl = d["avatarUrl"] as? String,
+                interests = interests,
+                shareLocation = d["shareLocation"] as? Boolean ?: false,
+                profilePublic = true,
+                hostedCount = (d["hostedCount"] as? Number)?.toInt() ?: 0,
+                joinedCount = (d["joinedCount"] as? Number)?.toInt() ?: 0
+            )
+        }
+    }
 
     suspend fun listActivities(): List<OutsyActivity> {
         val response = db.listRows(DATABASE_ID, ACTIVITIES, listOf(Query.limit(100)))
@@ -445,6 +500,7 @@ class AppwriteDataService {
         private const val DATABASE_ID = "6b1bff0100392814c7eb"
         private const val ACTIVITIES = "activities"
         private const val PROFILES = "profiles"
+        private const val PUBLIC_PROFILES = "public_profiles"
         private const val SAVED_ACTIVITIES = "saved_activities"
         private const val JOIN_REQUESTS = "join_requests"
         private const val ATTENDEES = "outsy_activity_attendees"
