@@ -137,6 +137,7 @@ class OutsyRepository(
                 username = email.substringBefore("@").lowercase(), email = user.email,
                 city = prefs.sessionPrefs.first().selectedCity, bio = "Welcome to Outsy!"
             )
+            try { appwriteData.publishPublicProfile(profile) } catch (_: Exception) { }
             dao.upsertProfile(profile.toEntity())
             prefs.saveSession(userId = user.id, accessToken = "", isDemo = false)
             prefs.setSelectedCity(profile.city)
