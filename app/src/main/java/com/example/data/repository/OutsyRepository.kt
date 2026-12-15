@@ -539,7 +539,7 @@ class OutsyRepository(
             ), user.id)
     }
 
-    suspend fun requestToJoin(activity: OutsyActivity, user: UserProfile, note: String) =
+    suspend fun requestToJoin(activity: OutsyActivity, user: UserProfile, note: String) {
         withContext(Dispatchers.IO) {
             val req = JoinRequest(
                 id = "req_${UUID.randomUUID().toString().take(8)}",
@@ -598,6 +598,7 @@ class OutsyRepository(
                 }
             }
         }
+    }
 
     suspend fun leaveActivity(activity: OutsyActivity, userId: String) = withContext(Dispatchers.IO) {
         dao.removeMember(activity.id, userId)
