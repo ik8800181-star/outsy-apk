@@ -154,6 +154,7 @@ class OutsyRepository(
             try {
                 ensureDemoDataSeeded()
                 val (user, profile) = appwriteAuth.register(name, username, city, email, password)
+                try { appwriteData.publishPublicProfile(profile) } catch (_: Exception) { }
                 dao.upsertProfile(profile.toEntity())
                 prefs.saveSession(userId = user.id, accessToken = "", isDemo = false)
                 prefs.setSelectedCity(profile.city)
@@ -173,6 +174,8 @@ class OutsyRepository(
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
             try {
+                val publicProfiles = appwriteData.listPublicProfiles()
+                if (publicProfiles.isNotEmpty()) dao.insertProfiles(publicProfiles.map { it.toEntity() })
                 val remoteActivities = appwriteData.listActivities()
                 if (remoteActivities.isNotEmpty()) {
                     dao.clearDemoActivities()
@@ -650,7 +653,10 @@ class OutsyRepository(
         prefs.setShareLocation(profile.shareLocation)
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteAuth.saveProfile(profile) } catch (_: Exception) { /* Keep the Room profile available offline. */ }
+            try {
+                appwriteAuth.saveProfile(profile)
+                appwriteData.publishPublicProfile(profile)
+            } catch (_: Exception) { /* Keep the Room profile available offline. */ }
         }
         else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
