@@ -546,7 +546,7 @@ class OutsyRepository(
             activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1))
                 .toEntity()
         )
-        if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.removeMember(
                     SupabaseConfig.supabaseAnonKey,
@@ -652,7 +652,7 @@ class OutsyRepository(
         if (isAppwriteConfigured && !session.isDemoSession) {
             try { appwriteAuth.saveProfile(profile) } catch (_: Exception) { /* Keep the Room profile available offline. */ }
         }
-        if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.upsertProfile(
                     SupabaseConfig.supabaseAnonKey,
