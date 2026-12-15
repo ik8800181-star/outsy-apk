@@ -37,6 +37,7 @@ import com.example.domain.model.OutsyActivity
 import com.example.domain.model.OutsyNotification
 import com.example.domain.model.SkillLevel
 import com.example.domain.model.UserProfile
+import com.example.domain.quest.DayQuestUserState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -744,6 +745,21 @@ class OutsyRepository(
                 )
             } catch (_: Exception) {
             }
+        }
+    }
+
+    suspend fun loadDayQuestState(): DayQuestUserState = withContext(Dispatchers.IO) {
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            try { return@withContext appwriteData.loadDayQuestState(session.currentUserId) } catch (_: Exception) { }
+        }
+        DayQuestUserState()
+    }
+
+    suspend fun saveDayQuestState(state: DayQuestUserState) = withContext(Dispatchers.IO) {
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            appwriteData.saveDayQuestState(session.currentUserId, state)
         }
     }
 
