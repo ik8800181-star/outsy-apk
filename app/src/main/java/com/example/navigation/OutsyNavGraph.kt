@@ -10,10 +10,12 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,7 @@ import com.example.ui.screens.ActivityDetailScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CreateActivityScreen
 import com.example.ui.screens.DiscoverScreen
+import com.example.ui.screens.DayQuestScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.HostProfileScreen
 import com.example.ui.screens.ImFreeScreen
@@ -66,6 +69,7 @@ object OutsyRoutes {
     const val EDIT_ACTIVITY = "edit_activity/{activityId}"
     const val HOST_PROFILE = "host_profile/{userId}"
     const val NOTIFICATIONS = "notifications"
+    const val DAY_QUEST = "day_quest"
 
     fun activityDetail(id: String) = "activity_detail/$id"
     fun manageActivity(id: String) = "manage_activity/$id"
@@ -86,7 +90,8 @@ private val bottomTabs = listOf(
     BottomTab(OutsyRoutes.DISCOVER, "Discover", Icons.Filled.Explore, Icons.Outlined.Explore, "tab_discover"),
     BottomTab(OutsyRoutes.IM_FREE, "I'm Free", Icons.Rounded.AutoAwesome, Icons.Rounded.AutoAwesome, "tab_im_free"),
     BottomTab(OutsyRoutes.CREATE, "Create", Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, "tab_create"),
-    BottomTab(OutsyRoutes.PROFILE, "Profile", Icons.Filled.Person, Icons.Outlined.Person, "tab_profile")
+    BottomTab(OutsyRoutes.PROFILE, "Profile", Icons.Filled.Person, Icons.Outlined.Person, "tab_profile"),
+    BottomTab(OutsyRoutes.DAY_QUEST, "DayQuest", Icons.Filled.School, Icons.Outlined.School, "tab_day_quest")
 )
 
 @Composable
@@ -251,6 +256,14 @@ fun OutsyApp(
                         )
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     }
+                )
+            }
+
+            composable(OutsyRoutes.DAY_QUEST) {
+                DayQuestScreen(
+                    state = state,
+                    onSubmitAssessment = viewModel::submitDayQuestAssessment,
+                    onSubmitQuest = viewModel::submitDayQuestQuest
                 )
             }
 
