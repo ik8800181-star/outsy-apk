@@ -354,11 +354,15 @@ class OutsyRepository(
             if (isAppwriteConfigured && !session.isDemoSession) {
                 try {
                     appwriteData.saveActivity(finalActivity, isEdit)
-                    if (!isEdit) appwriteData.addParticipant(
-                        finalActivity.id,
-                        ActivityMember(finalActivity.id, finalActivity.hostId, finalActivity.hostName, finalActivity.hostUsername, finalActivity.hostAvatarUrl, "host"),
-                        finalActivity.hostId
-                    )
+                    if (!isEdit) {
+                        try {
+                            appwriteData.addParticipant(
+                                finalActivity.id,
+                                ActivityMember(finalActivity.id, finalActivity.hostId, finalActivity.hostName, finalActivity.hostUsername, finalActivity.hostAvatarUrl, "host"),
+                                finalActivity.hostId
+                            )
+                        } catch (_: Exception) { }
+                    }
                 } catch (e: Exception) {
                     return@withContext Result.failure(e)
                 }
