@@ -114,30 +114,19 @@ class AppwriteDataService {
     }
 
     suspend fun saveActivityForUser(userId: String, activityId: String) {
-        val id = ID.unique()
-        val owner = Role.user(userId)
-        db.createRow(
-            DATABASE_ID, SAVED_ACTIVITIES, id,
-            mapOf("userId" to userId, "activityId" to activityId, "createdAt" to timestamp(System.currentTimeMillis())),
-            listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
-        )
+        val ids = profileStringList(userId, "savedActivitiesJson").toMutableSet()
+        ids.add(activityId)
+        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("savedActivitiesJson" to org.json.JSONArray(ids).toString()))
     }
 
     suspend fun unsaveActivityForUser(userId: String, activityId: String) {
-        val rows = db.listRows(
-            DATABASE_ID, SAVED_ACTIVITIES,
-            listOf(Query.equal("userId", userId), Query.equal("activityId", activityId), Query.limit(100))
-        )
-        rows.rows.forEach { row -> db.deleteRow(DATABASE_ID, SAVED_ACTIVITIES, row.id) }
+        val ids = profileStringList(userId, "savedActivitiesJson").toMutableSet()
+        ids.remove(activityId)
+        db.updateRow(DATABASE_ID, PROFILES, userId, mapOf("savedActivitiesJson" to org.json.JSONArray(ids).toString()))
     }
 
-    suspend fun listSavedActivityIds(userId: String): Set<String> {
-        val rows = db.listRows(
-            DATABASE_ID, SAVED_ACTIVITIES,
-            listOf(Query.equal("userId", userId), Query.limit(100))
-        )
-        return rows.rows.mapNotNull { it.data["activityId"] as? String }.toSet()
-    }
+    suspend fun listSavedActivityIds(userId: String): Set<String> =
+        profileStringList(userId, "savedActivitiesJson").toSet()
 
     suspend fun addParticipant(activityId: String, member: ActivityMember, hostId: String) {
         val participant = Role.user(member.userId)
