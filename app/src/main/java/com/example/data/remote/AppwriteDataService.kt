@@ -296,6 +296,20 @@ class AppwriteDataService {
         }
     }
 
+    private suspend fun profileStringList(userId: String, key: String): List<String> =
+        try {
+            val raw = db.getRow(DATABASE_ID, PROFILES, userId).data[key] as? String ?: "[]"
+            val json = org.json.JSONArray(raw)
+            (0 until json.length()).map { json.getString(it) }
+        } catch (_: Exception) { emptyList() }
+
+    private suspend fun profileObjectList(userId: String, key: String): List<org.json.JSONObject> =
+        try {
+            val raw = db.getRow(DATABASE_ID, PROFILES, userId).data[key] as? String ?: "[]"
+            val json = org.json.JSONArray(raw)
+            (0 until json.length()).map { json.getJSONObject(it) }
+        } catch (_: Exception) { emptyList() }
+
     private fun safeUrl(value: String?): String? =
         value?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
@@ -312,6 +326,7 @@ class AppwriteDataService {
     companion object {
         private const val DATABASE_ID = "6b1bff0100392814c7eb"
         private const val ACTIVITIES = "activities"
+        private const val PROFILES = "profiles"
         private const val SAVED_ACTIVITIES = "saved_activities"
         private const val JOIN_REQUESTS = "join_requests"
         private const val ATTENDEES = "outsy_activity_attendees"
