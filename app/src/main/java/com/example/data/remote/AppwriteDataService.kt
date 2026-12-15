@@ -1,0 +1,207 @@
+package com.example.data.remote
+
+import com.example.domain.model.ActivityCategory
+import com.example.domain.model.EnergyLevel
+import com.example.domain.model.JoinRequest
+import com.example.domain.model.JoinRequestStatus
+import com.example.domain.model.OutsyActivity
+import com.example.domain.model.SkillLevel
+import io.appwrite.ID
+import io.appwrite.Permission
+import io.appwrite.Query
+import io.appwrite.Role
+import io.appwrite.services.TablesDB
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Authenticated Appwrite persistence for Outsy's social activity features.
+ * Table-level create permission is required; each created row receives narrow
+ * read/update/delete permissions so private records are not made public.
+ */
+class AppwriteDataService {
+    private val db: TablesDB get() = AppwriteClientProvider.tablesDB
+
+    suspend fun listActivities(): List<OutsyActivity> {
+        val response = db.listRows(DATABASE_ID, ACTIVITIES, listOf(Query.limit(100)))
+        return response.rows.mapNotNull { row ->
+            val d = row.data
+            val id = row.id
+            val hostId = d["hostId"] as? String ?: d["creatorId"] as? String ?: return@mapNotNull null
+            OutsyActivity(
+                id = id,
+                title = d["title"] as? String ?: "",
+                category = ActivityCategory.fromName(d["category"] as? String ?: ""),
+                description = d["description"] as? String ?: "",
+                date = d["activityDate"] as? String ?: "",
+                time = d["activityTime"] as? String ?: "",
+                venue = d["venue"] as? String ?: d["locationName"] as? String ?: "",
+                city = d["city"] as? String ?: "",
+                hostId = hostId,
+                hostName = d["hostName"] as? String ?: "Outsy Host",
+                hostUsername = d["hostUsername"] as? String ?: "host",
+                hostAvatarUrl = d["hostAvatarUrl"] as? String,
+                maxParticipants = (d["maxParticipants"] as? Number)?.toInt() ?: 1,
+                currentParticipants = (d["participantCount"] as? Number)?.toInt()
+                    ?: (d["currentParticipants"] as? Number)?.toInt() ?: 1,
+                skillLevel = SkillLevel.entries.firstOrNull { it.name.equals(d["skillLevel"] as? String, true) }
+                    ?: SkillLevel.ALL_LEVELS,
+                estimatedCostPkr = (d["estimatedCostPkr"] as? Number)?.toInt()
+                    ?: (d["budget"] as? Number)?.toInt() ?: 0,
+                durationMinutes = (d["durationMinutes"] as? Number)?.toInt() ?: 60,
+                energyLevel = EnergyLevel.entries.firstOrNull { it.name.equals(d["energyLevel"] as? String, true) }
+                    ?: EnergyLevel.MEDIUM,
+                isOutdoor = d["isOutdoor"] as? Boolean ?: false,
+                isSoloFriendly = d["isSoloFriendly"] as? Boolean ?: false,
+                imageUrl = d["imageUrl"] as? String,
+                isDemo = false,
+                isCancelled = d["isCancelled"] as? Boolean ?: (d["status"] == "cancelled"),
+                isTrending = d["isTrending"] as? Boolean ?: false,
+                isPopular = d["isPopular"] as? Boolean ?: false,
+                createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
+            )
+        }
+    }
+
+    suspend fun saveActivity(activity: OutsyActivity, isEdit: Boolean) {
+        val owner = Role.user(activity.hostId)
+        val permissions = listOf(
+            Permission.read(Role.users()),
+            Permission.update(owner),
+            Permission.delete(owner)
+        )
+        val payload = mapOf(
+            "creatorId" to activity.hostId,
+            "hostId" to activity.hostId,
+            "title" to activity.title,
+            "description" to activity.description,
+            "category" to activity.category.name,
+            "locationName" to activity.venue,
+            "activityDate" to activity.date,
+            "activityTime" to activity.time,
+            "venue" to activity.venue,
+            "city" to activity.city,
+            "hostName" to activity.hostName,
+            "hostUsername" to activity.hostUsername,
+            "hostAvatarUrl" to safeUrl(activity.hostAvatarUrl),
+            "maxParticipants" to activity.maxParticipants,
+            "participantCount" to activity.currentParticipants,
+            "skillLevel" to activity.skillLevel.name,
+            "estimatedCostPkr" to activity.estimatedCostPkr,
+            "budget" to activity.estimatedCostPkr.toDouble(),
+            "durationMinutes" to activity.durationMinutes,
+            "energyLevel" to activity.energyLevel.name,
+            "isOutdoor" to activity.isOutdoor,
+            "isSoloFriendly" to activity.isSoloFriendly,
+            "imageUrl" to safeUrl(activity.imageUrl),
+            "status" to if (activity.isCancelled) "cancelled" else "active",
+            "isCancelled" to activity.isCancelled,
+            "isTrending" to activity.isTrending,
+            "isPopular" to activity.isPopular,
+            "createdAt" to timestamp(activity.createdAtEpochMs),
+            "updatedAt" to timestamp(System.currentTimeMillis())
+        )
+        if (isEdit) {
+            db.updateRow(DATABASE_ID, ACTIVITIES, activity.id, payload)
+        } else {
+            db.createRow(DATABASE_ID, ACTIVITIES, activity.id, payload, permissions)
+        }
+    }
+
+    suspend fun saveActivityForUser(userId: String, activityId: String) {
+        val id = ID.unique()
+        val owner = Role.user(userId)
+        db.createRow(
+            DATABASE_ID, SAVED_ACTIVITIES, id,
+            mapOf("userId" to userId, "activityId" to activityId, "createdAt" to timestamp(System.currentTimeMillis())),
+            listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
+        )
+    }
+
+    suspend fun unsaveActivityForUser(userId: String, activityId: String) {
+        val rows = db.listRows(
+            DATABASE_ID, SAVED_ACTIVITIES,
+            listOf(Query.equal("userId", userId), Query.equal("activityId", activityId), Query.limit(100))
+        )
+        rows.rows.forEach { row -> db.deleteRow(DATABASE_ID, SAVED_ACTIVITIES, row.id) }
+    }
+
+    suspend fun listSavedActivityIds(userId: String): Set<String> {
+        val rows = db.listRows(
+            DATABASE_ID, SAVED_ACTIVITIES,
+            listOf(Query.equal("userId", userId), Query.limit(100))
+        )
+        return rows.rows.mapNotNull { it.data["activityId"] as? String }.toSet()
+    }
+
+    suspend fun createJoinRequest(request: JoinRequest, hostId: String) {
+        val requester = Role.user(request.requesterId)
+        val host = Role.user(hostId)
+        db.createRow(
+            DATABASE_ID, JOIN_REQUESTS, request.id,
+            mapOf(
+                "activityId" to request.activityId,
+                "requesterId" to request.requesterId,
+                "creatorId" to hostId,
+                "status" to request.status.name,
+                "message" to request.note,
+                "requesterName" to request.requesterName,
+                "requesterUsername" to request.requesterUsername,
+                "requesterAvatarUrl" to safeUrl(request.requesterAvatarUrl),
+                "activityTitle" to request.activityTitle,
+                "createdAt" to timestamp(request.createdAtEpochMs),
+                "updatedAt" to timestamp(System.currentTimeMillis())
+            ),
+            listOf(Permission.read(requester), Permission.read(host), Permission.update(host), Permission.delete(requester), Permission.delete(host))
+        )
+    }
+
+    suspend fun updateJoinRequest(requestId: String, status: JoinRequestStatus) {
+        db.updateRow(
+            DATABASE_ID, JOIN_REQUESTS, requestId,
+            mapOf("status" to status.name, "updatedAt" to timestamp(System.currentTimeMillis()))
+        )
+    }
+
+    suspend fun listJoinRequests(): List<JoinRequest> {
+        val response = db.listRows(DATABASE_ID, JOIN_REQUESTS, listOf(Query.limit(100)))
+        return response.rows.map { row ->
+            val d = row.data
+            JoinRequest(
+                id = row.id,
+                activityId = d["activityId"] as? String ?: "",
+                activityTitle = d["activityTitle"] as? String ?: "",
+                requesterId = d["requesterId"] as? String ?: "",
+                requesterName = d["requesterName"] as? String ?: "",
+                requesterUsername = d["requesterUsername"] as? String ?: "",
+                requesterAvatarUrl = d["requesterAvatarUrl"] as? String,
+                note = d["message"] as? String ?: "",
+                status = JoinRequestStatus.entries.firstOrNull { it.name.equals(d["status"] as? String, true) }
+                    ?: JoinRequestStatus.PENDING,
+                createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
+            )
+        }
+    }
+
+    private fun safeUrl(value: String?): String? =
+        value?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
+    private fun timestamp(epoch: Long): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(epoch))
+
+    private fun parseEpoch(value: String?): Long = try {
+        if (value.isNullOrBlank()) System.currentTimeMillis()
+        else SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(value)?.time ?: System.currentTimeMillis()
+    } catch (_: Exception) { System.currentTimeMillis() }
+
+    companion object {
+        private const val DATABASE_ID = "6b1bff0100392814c7eb"
+        private const val ACTIVITIES = "activities"
+        private const val SAVED_ACTIVITIES = "saved_activities"
+        private const val JOIN_REQUESTS = "join_requests"
+    }
+}
