@@ -308,7 +308,7 @@ async function main() {
     const requiredPermissions = [createPermission];
     // Activities and attendee rows are discoverable to signed-in users;
     // private rows in all other tables remain accessible only by row grants.
-    if (tableId === "activities" || tableId === "outsy_activity_attendees") {
+    if (["activities", "outsy_activity_attendees", "team_missions", "team_mission_contributions"].includes(tableId)) {
       requiredPermissions.push(Permission.read(Role.users()));
     }
     const mergedPermissions = [...new Set([...existingPermissions, ...requiredPermissions])];
