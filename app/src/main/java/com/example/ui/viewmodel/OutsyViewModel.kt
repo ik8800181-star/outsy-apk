@@ -232,6 +232,62 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun refreshDayQuestState() {
+        viewModelScope.launch { _dayQuestState.value = repository.loadDayQuestState() }
+    }
+
+    fun submitDayQuestAssessment(answers: Map<String, Int>) {
+        viewModelScope.launch {
+            val results = SkillAssessmentEngine().evaluate(DayQuestCatalog.assessmentQuestions, answers)
+            val updated = _dayQuestState.value.copy(
+                skillLevels = _dayQuestState.value.skillLevels + results.associate { it.skillId to it.estimatedLevel },
+                assessmentCompleted = true
+            )
+            _dayQuestState.value = updated
+            try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
+            _localState.update { it.copy(statusMessage = "Skill assessment saved. Your quests have been adjusted.") }
+        }
+    }
+
+    fun submitDayQuestQuest(questId: String, checkedCriteria: Set<String>) {
+        viewModelScope.launch {
+            val quest = DayQuestCatalog.starterQuests.firstOrNull { it.id == questId } ?: return@launch
+            val userId = uiState.value.currentUser.id
+            val submission = QuestSubmission(
+                id = "dq_" + UUID.randomUUID().toString().take(10),
+                questId = questId,
+                userId = userId
+            )
+            val awarded = quest.criteria.associate { criterion ->
+                criterion.id to if (criterion.id in checkedCriteria) criterion.maxPoints else 0
+            }
+            val evaluation = RuleBasedQuestEvaluator().evaluate(submission, quest, awarded)
+            val previous = _dayQuestState.value
+            val firstPass = evaluation.passed && questId !in previous.completedQuestIds
+            val levels = previous.skillLevels.toMutableMap()
+            if (evaluation.scorePercent >= 85) {
+                quest.skillIds.forEach { skill ->
+                    levels[skill] = ((levels[skill] ?: 1) + 1).coerceAtMost(5)
+                }
+            }
+            val updated = previous.copy(
+                completedQuestIds = if (evaluation.passed) previous.completedQuestIds + questId else previous.completedQuestIds,
+                skillLevels = levels,
+                questScores = previous.questScores + (questId to evaluation.scorePercent),
+                xp = previous.xp + if (firstPass) quest.xpReward else 0
+            )
+            _dayQuestState.value = updated
+            try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
+            _localState.update {
+                it.copy(statusMessage = if (evaluation.passed) {
+                    "Quest complete! +" + (if (firstPass) quest.xpReward else 0) + " XP"
+                } else {
+                    "Keep practising. Check the quest criteria and try again."
+                })
+            }
+        }
+    }
+
     fun clearAuthError() {
         _localState.update { it.copy(authError = null) }
     }
