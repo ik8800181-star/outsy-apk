@@ -203,12 +203,24 @@ async function ensureTable(tableId, columns) {
       console.log("  Created with", columns.length, "columns.");
       return;
     } catch (error) {
-      // A table may exist even when it was absent from a paginated listTables result.
-      // In that case, fall through and safely add only missing columns.
       if (error.code !== 409 && !/already exists|requested ID/i.test(error.message || "")) {
         throw error;
       }
-      console.log("  Table was created elsewhere/already exists; checking its columns.");
+      console.log("  Appwrite reports this ID already exists; waiting for it to appear in the table list.");
+      // Appwrite can briefly report an ID conflict before the table becomes
+      // visible to listTables. Poll the database instead of immediately
+      // querying a table that may not yet be available.
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        existing = (await listTables()).find((item) => item.$id === tableId);
+        if (existing) break;
+      }
+      if (!existing) {
+        throw new Error(
+          "Appwrite reports table '" + tableId + "' already exists, but it is not visible in database '" +
+          CONFIG.databaseId + "'. Stop here and inspect this table in the Appwrite Console; no table was deleted."
+        );
+      }
     }
   }
 
@@ -235,8 +247,6 @@ async function ensureTable(tableId, columns) {
     try {
       await tablesDB[method](args);
     } catch (error) {
-      // Appwrite can report an existing column even if listColumns did not
-      // include it in the preceding response (e.g. eventual consistency).
       if (error.code !== 409 && !/already exists|must be unique/i.test(error.message || "")) {
         throw error;
       }
