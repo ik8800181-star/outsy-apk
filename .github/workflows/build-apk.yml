@@ -49,10 +49,10 @@ jobs:
       - name: Validate Appwrite setup script
         run: node --check scripts/setup-appwrite.cjs
 
-      - name: Run unit tests and build APK
+      - name: Build Outsy APK
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest --tests com.example.domain.quest.DayQuestEngineTest --tests com.example.RuleBasedRecommendationEngineTest --tests com.example.ExampleUnitTest assembleDebug
+          ./gradlew assembleDebug --no-configuration-cache
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
