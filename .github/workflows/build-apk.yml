@@ -34,14 +34,9 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Configure Supabase
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      - name: Configure Appwrite
         run: |
-          printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL" > .env
-          printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY" >> .env
-          printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\n' >> .env
+          printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\n' > .env
           printf 'APPWRITE_PROJECT_ID=6b1bf73000391fdad2db\n' >> .env
 
       - name: Validate Appwrite setup script
