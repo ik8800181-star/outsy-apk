@@ -8,6 +8,7 @@ on:
       - main
       - migration/appwrite-backend
       - feature/dayquest-free-time-coach
+      - fix/product-quality-remediation
 
 concurrency:
   group: outsy-apk-${{ github.ref }}
@@ -50,9 +51,13 @@ jobs:
       - name: Validate Appwrite setup script
         run: node --check scripts/setup-appwrite.cjs
 
-      - name: Build Outsy APK
+      - name: Run unit tests
         run: |
           chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-configuration-cache
+
+      - name: Build Outsy APK
+        run: |
           ./gradlew assembleDebug --no-configuration-cache
 
       - name: Upload APK
