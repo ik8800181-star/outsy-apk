@@ -283,33 +283,17 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 userId = userId,
                 textResponse = responseText.trim()
             )
-            val awarded = quest.criteria.associate { criterion ->
-                criterion.id to if (criterion.id in checkedCriteria) criterion.maxPoints else 0
-            }
-            val evaluation = RuleBasedQuestEvaluator().evaluate(submission, quest, awarded)
+            // Checklist selections are self-reported, not verified evidence.
+            // Save the response, but do not award a pass, XP or skill progression
+            // until an actual quiz evaluator or reviewer verifies the submission.
             val previous = _dayQuestState.value
-            val firstPass = evaluation.passed && questId !in previous.completedQuestIds
-            val levels = previous.skillLevels.toMutableMap()
-            if (evaluation.scorePercent >= 85 && firstPass) {
-                quest.skillIds.forEach { skill ->
-                    levels[skill] = ((levels[skill] ?: 1) + 1).coerceAtMost(5)
-                }
-            }
             val updated = previous.copy(
-                completedQuestIds = if (evaluation.passed) previous.completedQuestIds + questId else previous.completedQuestIds,
-                skillLevels = levels,
-                questScores = previous.questScores + (questId to evaluation.scorePercent),
-                questResponses = previous.questResponses + (questId to responseText.trim()),
-                xp = previous.xp + if (firstPass) quest.xpReward else 0
+                questResponses = previous.questResponses + (questId to responseText.trim())
             )
             _dayQuestState.value = updated
             try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
             _localState.update {
-                it.copy(statusMessage = if (evaluation.passed) {
-                    "Quest complete! +" + (if (firstPass) quest.xpReward else 0) + " XP"
-                } else {
-                    "Keep practising. Check the quest criteria and try again."
-                })
+                it.copy(statusMessage = "Submission saved. Skill progress and XP are pending verification.")
             }
         }
     }
