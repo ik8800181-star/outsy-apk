@@ -37,23 +37,23 @@ jobs:
 
       - name: Generate debug keystore
         run: |
-          keytool -genkeypair -v \\
-            -keystore debug.keystore \\
-            -storepass android \\
-            -alias androiddebugkey \\
-            -keypass android \\
-            -keyalg RSA \\
-            -keysize 2048 \\
-            -validity 10000 \\
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Configure Appwrite
         run: |
-          printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\\n' > .env
-          printf 'APPWRITE_PROJECT_ID=6b1bf73000391fdad2db\\n' >> .env
+          printf 'APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1\n' > .env
+          printf 'APPWRITE_PROJECT_ID=6b1bf73000391fdad2db\n' >> .env
           # Keep legacy fallback fields defined but empty; Appwrite is the active backend.
-          printf 'SUPABASE_URL=https://supabase-disabled.invalid\\n' >> .env
-          printf 'SUPABASE_ANON_KEY=disabled\\n' >> .env
+          printf 'SUPABASE_URL=https://supabase-disabled.invalid\n' >> .env
+          printf 'SUPABASE_ANON_KEY=disabled\n' >> .env
 
       - name: Validate Appwrite setup script
         run: node --check scripts/setup-appwrite.cjs
