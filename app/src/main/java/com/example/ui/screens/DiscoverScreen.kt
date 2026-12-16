@@ -154,8 +154,13 @@ fun DiscoverScreen(
             ) {
                 OutlinedTextField(
                     value = filter.query,
-                    onValueChange = { q -> onUpdateFilter { it.copy(query = q) } },
-                    placeholder = { Text("Search sports, cafes, workshops...") },
+                    onValueChange = { q ->
+                        onUpdateFilter { current ->
+                            if (q.isNotBlank()) current.copy(query = q, category = null, group = null)
+                            else current.copy(query = q)
+                        }
+                    },
+                    placeholder = { Text("Search cricket, football, cafes, workshops...") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (filter.query.isNotEmpty()) {
@@ -263,7 +268,7 @@ fun DiscoverScreen(
                     EmptyStateCard(
                         icon = Icons.Filled.ExploreOff,
                         title = "No matching activities yet",
-                        subtitle = "Try broadening your city, budget, or category filters — or host the first meetup yourself!",
+                        subtitle = "No activities match this search and your current filters. Try another keyword, check the selected city, or reset filters.",
                         actionLabel = "Create an Activity",
                         onAction = onOpenCreate
                     )

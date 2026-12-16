@@ -21,6 +21,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.DirectionsBike
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Hiking
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.SportsBasketball
+import androidx.compose.material.icons.filled.SportsCricket
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.SportsTennis
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
@@ -103,13 +126,77 @@ fun ActivityCoverImage(
             modifier = modifier
         )
     } else {
-        Image(
-            painter = painterResource(fallback),
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-        )
+        // Clean, recognisable category artwork: one clear symbol on a calm
+        // background. Real event photos are shown only when the host supplies one.
+        Box(
+            modifier = modifier.background(Color(0xFFF2F5F1)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = activityCategoryIcon(category),
+                contentDescription = contentDescription,
+                tint = activityCategoryTint(category),
+                modifier = Modifier.size(88.dp)
+            )
+        }
     }
+}
+
+private fun activityCategoryIcon(category: ActivityCategory): ImageVector = when (category) {
+    ActivityCategory.CRICKET -> Icons.Filled.SportsCricket
+    ActivityCategory.FOOTBALL -> Icons.Filled.SportsSoccer
+    ActivityCategory.BASKETBALL -> Icons.Filled.SportsBasketball
+    ActivityCategory.BADMINTON, ActivityCategory.TENNIS -> Icons.Filled.SportsTennis
+    ActivityCategory.RUNNING -> Icons.Filled.DirectionsRun
+    ActivityCategory.CYCLING -> Icons.Filled.DirectionsBike
+    ActivityCategory.HIKING -> Icons.Filled.Hiking
+    ActivityCategory.GYM -> Icons.Filled.FitnessCenter
+    ActivityCategory.YOGA -> Icons.Filled.SelfImprovement
+    ActivityCategory.BOARD_GAMES -> Icons.Filled.Extension
+    ActivityCategory.GROUP_HANGOUTS, ActivityCategory.COMMUNITY_EVENTS -> Icons.Filled.Groups
+    ActivityCategory.CAFE_MEETUPS -> Icons.Filled.Coffee
+    ActivityCategory.FOOD_EXPLORATION -> Icons.Filled.Restaurant
+    ActivityCategory.MOVIE_MEETUPS -> Icons.Filled.Movie
+    ActivityCategory.PHOTOGRAPHY -> Icons.Filled.PhotoCamera
+    ActivityCategory.PAINTING, ActivityCategory.SKETCHING -> Icons.Filled.Brush
+    ActivityCategory.MUSIC -> Icons.Filled.MusicNote
+    ActivityCategory.CONTENT_CREATION -> Icons.Filled.Videocam
+    ActivityCategory.BOOK_CLUBS -> Icons.Filled.MenuBook
+    ActivityCategory.CODING_MEETUPS -> Icons.Filled.Code
+    ActivityCategory.WORKSHOPS -> Icons.Filled.Extension
+    ActivityCategory.LANGUAGE_EXCHANGE -> Icons.Filled.Translate
+    ActivityCategory.EDUCATIONAL_EVENTS -> Icons.Filled.School
+    ActivityCategory.CITY_EXPLORATION -> Icons.Filled.Explore
+}
+
+private fun activityCoverColors(category: ActivityCategory): List<Color> = when (category) {
+    ActivityCategory.CRICKET -> listOf(Color(0xFF123B35), Color(0xFF25866A))
+    ActivityCategory.FOOTBALL -> listOf(Color(0xFF183B63), Color(0xFF347EB4))
+    ActivityCategory.BASKETBALL -> listOf(Color(0xFF713C1E), Color(0xFFE08A3B))
+    ActivityCategory.BADMINTON, ActivityCategory.TENNIS -> listOf(Color(0xFF28513A), Color(0xFF76A94B))
+    ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING -> listOf(Color(0xFF25465C), Color(0xFF4F9C9B))
+    ActivityCategory.GYM, ActivityCategory.YOGAprivate fun activityCategoryTint(category: ActivityCategory): Color = when (category) {
+    ActivityCategory.CRICKET, ActivityCategory.BADMINTON, ActivityCategory.TENNIS,
+    ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING ->
+        Color(0xFF176B52)
+    ActivityCategory.FOOTBALL, ActivityCategory.BASKETBALL ->
+        Color(0xFF245D91)
+    ActivityCategory.GYM, ActivityCategory.YOGA ->
+        Color(0xFF72529A)
+    ActivityCategory.BOARD_GAMES, ActivityCategory.GROUP_HANGOUTS,
+    ActivityCategory.COMMUNITY_EVENTS ->
+        Color(0xFF59658C)
+    ActivityCategory.CAFE_MEETUPS, ActivityCategory.FOOD_EXPLORATION ->
+        Color(0xFF9A5C32)
+    ActivityCategory.MOVIE_MEETUPS, ActivityCategory.MUSIC ->
+        Color(0xFF79508C)
+    ActivityCategory.PHOTOGRAPHY, ActivityCategory.PAINTING,
+    ActivityCategory.SKETCHING, ActivityCategory.CONTENT_CREATION ->
+        Color(0xFF9A5275)
+    ActivityCategory.BOOK_CLUBS, ActivityCategory.CODING_MEETUPS,
+    ActivityCategory.WORKSHOPS, ActivityCategory.LANGUAGE_EXCHANGE,
+    ActivityCategory.EDUCATIONAL_EVENTS, ActivityCategory.CITY_EXPLORATION ->
+        Color(0xFF356A7A)
 }
 
 @Composable
