@@ -162,7 +162,7 @@ fun CreateActivityScreen(
         // Photo Picker Card
         item {
             Surface(
-                modifier = Modifier
+                modifier = Modifier.testTag("create_list")
                     .fillMaxWidth()
                     .height(140.dp)
                     .clip(RoundedCornerShape(18.dp))

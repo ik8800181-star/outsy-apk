@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.remote.AppwriteClientProvider
 import com.example.navigation.OutsyApp
@@ -19,10 +19,11 @@ class MainActivity : ComponentActivity() {
         AppwriteClientProvider.initialize(applicationContext)
         setContent {
             val viewModel: OutsyViewModel = viewModel()
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val state by viewModel.uiState.collectAsState()
+            val display = viewModel.displayState(state)
 
-            OutsyTheme(darkTheme = state.session.darkThemeEnabled) {
-                OutsyApp(state = state, viewModel = viewModel)
+            OutsyTheme(darkTheme = display.session.darkThemeEnabled) {
+                OutsyApp(state = display, viewModel = viewModel)
             }
         }
     }

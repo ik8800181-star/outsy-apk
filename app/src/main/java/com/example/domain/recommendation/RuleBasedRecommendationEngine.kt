@@ -19,7 +19,9 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
     override suspend fun recommend(
         query: ImFreeQuery,
         availableActivities: List<OutsyActivity>
-    ): List<ActivityRecommendation> {
+    ): List<ActivityRecommendation> = rank(query, availableActivities)
+
+    fun rank(query: ImFreeQuery, availableActivities: List<OutsyActivity>): List<ActivityRecommendation> {
         if (query.availableMinutes <= 0 || query.maxBudgetPkr < 0) return emptyList()
 
         return availableActivities
