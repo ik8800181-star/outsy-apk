@@ -323,8 +323,6 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     currentUserId = demoUserId,
                     accessToken = ""
                 ),
-                recommendations = demoRecommendations,
-                activeRecommendationIndex = 0
             )
         }
 
