@@ -126,32 +126,17 @@ fun ActivityCoverImage(
             modifier = modifier
         )
     } else {
-        // Use a distinct category illustration instead of repeating one generic
-        // group photo across every activity card.
-        val colors = activityCoverColors(category)
+        // Clean, recognisable category artwork: one clear symbol on a calm
+        // background. Real event photos are shown only when the host supplies one.
         Box(
-            modifier = modifier.background(Brush.linearGradient(colors)),
+            modifier = modifier.background(Color(0xFFF2F5F1)),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(18.dp)
-                    .size(76.dp)
-                    .background(Color.White.copy(alpha = 0.08f), CircleShape)
-            )
             Icon(
                 imageVector = activityCategoryIcon(category),
                 contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.size(68.dp)
-            )
-            Text(
-                text = category.displayName.uppercase(),
-                color = Color.White.copy(alpha = 0.88f),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                tint = activityCategoryTint(category),
+                modifier = Modifier.size(88.dp)
             )
         }
     }
@@ -190,14 +175,28 @@ private fun activityCoverColors(category: ActivityCategory): List<Color> = when 
     ActivityCategory.BASKETBALL -> listOf(Color(0xFF713C1E), Color(0xFFE08A3B))
     ActivityCategory.BADMINTON, ActivityCategory.TENNIS -> listOf(Color(0xFF28513A), Color(0xFF76A94B))
     ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING -> listOf(Color(0xFF25465C), Color(0xFF4F9C9B))
-    ActivityCategory.GYM, ActivityCategory.YOGA -> listOf(Color(0xFF44345F), Color(0xFF9174B7))
-    ActivityCategory.BOARD_GAMES, ActivityCategory.GROUP_HANGOUTS, ActivityCategory.COMMUNITY_EVENTS -> listOf(Color(0xFF3B426B), Color(0xFF7887B7))
-    ActivityCategory.CAFE_MEETUPS, ActivityCategory.FOOD_EXPLORATION -> listOf(Color(0xFF6A3F2B), Color(0xFFC78A50))
-    ActivityCategory.MOVIE_MEETUPS -> listOf(Color(0xFF342D4E), Color(0xFF76658E))
-    ActivityCategory.PHOTOGRAPHY, ActivityCategory.PAINTING, ActivityCategory.SKETCHING, ActivityCategory.CONTENT_CREATION -> listOf(Color(0xFF663D56), Color(0xFFC47B9C))
-    ActivityCategory.MUSIC -> listOf(Color(0xFF4D315F), Color(0xFF9A68B1))
-    ActivityCategory.BOOK_CLUBS, ActivityCategory.CODING_MEETUPS, ActivityCategory.WORKSHOPS, ActivityCategory.LANGUAGE_EXCHANGE, ActivityCategory.EDUCATIONAL_EVENTS -> listOf(Color(0xFF25435A), Color(0xFF5F91A8))
-    ActivityCategory.CITY_EXPLORATION -> listOf(Color(0xFF31515C), Color(0xFF6DA3A0))
+    ActivityCategory.GYM, ActivityCategory.YOGAprivate fun activityCategoryTint(category: ActivityCategory): Color = when (category) {
+    ActivityCategory.CRICKET, ActivityCategory.BADMINTON, ActivityCategory.TENNIS,
+    ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING ->
+        Color(0xFF176B52)
+    ActivityCategory.FOOTBALL, ActivityCategory.BASKETBALL ->
+        Color(0xFF245D91)
+    ActivityCategory.GYM, ActivityCategory.YOGA ->
+        Color(0xFF72529A)
+    ActivityCategory.BOARD_GAMES, ActivityCategory.GROUP_HANGOUTS,
+    ActivityCategory.COMMUNITY_EVENTS ->
+        Color(0xFF59658C)
+    ActivityCategory.CAFE_MEETUPS, ActivityCategory.FOOD_EXPLORATION ->
+        Color(0xFF9A5C32)
+    ActivityCategory.MOVIE_MEETUPS, ActivityCategory.MUSIC ->
+        Color(0xFF79508C)
+    ActivityCategory.PHOTOGRAPHY, ActivityCategory.PAINTING,
+    ActivityCategory.SKETCHING, ActivityCategory.CONTENT_CREATION ->
+        Color(0xFF9A5275)
+    ActivityCategory.BOOK_CLUBS, ActivityCategory.CODING_MEETUPS,
+    ActivityCategory.WORKSHOPS, ActivityCategory.LANGUAGE_EXCHANGE,
+    ActivityCategory.EDUCATIONAL_EVENTS, ActivityCategory.CITY_EXPLORATION ->
+        Color(0xFF356A7A)
 }
 
 @Composable
