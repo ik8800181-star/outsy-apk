@@ -144,7 +144,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         val recommendations: List<ActivityRecommendation> = emptyList(),
         val activeRecommendationIndex: Int = 0,
         val authError: String? = null,
-        val statusMessage: String? = null
+        val statusMessage: String? = null,
+        val sessionOverride: UserSessionPrefs? = null
     )
 
     private val coreDataFlow = combine(
@@ -185,12 +186,15 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         _localState,
         _dayQuestState
     ) { core, social, local, questState ->
-        val currentUser = core.profiles.firstOrNull { it.id == core.session.currentUserId }
-            ?: DemoSeedData.demoCurrentUser.copy(city = core.session.selectedCity)
+        // Publish successful auth transitions immediately; DataStore remains the source of truth
+        // on the next cold start, while its Flow emission may arrive on a later dispatcher turn.
+        val effectiveSession = local.sessionOverride ?: core.session
+        val currentUser = core.profiles.firstOrNull { it.id == effectiveSession.currentUserId }
+            ?: DemoSeedData.demoCurrentUser.copy(city = effectiveSession.selectedCity)
 
         OutsyUiState(
             isLoading = local.isLoading,
-            session = core.session,
+            session = effectiveSession,
             isSupabaseConfigured = repository.isAppwriteConfigured || repository.isSupabaseConfigured,
             currentUser = currentUser,
             allProfiles = core.profiles,
@@ -307,13 +311,26 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun enterDemoMode() {
         viewModelScope.launch {
             _localState.update { it.copy(isLoading = true, authError = null) }
-            repository.enterDemoMode()
-            generateRecommendations()
-            _localState.update {
-                it.copy(
-                    isLoading = false,
-                    statusMessage = "Entered Demo Mode with sample activities"
-                )
+            when (val result = repository.enterDemoMode()) {
+                is AuthResult.Success -> {
+                    val previous = uiState.value.session
+                    _localState.update {
+                        it.copy(
+                            sessionOverride = previous.copy(
+                                isLoggedIn = true,
+                                isDemoSession = true,
+                                currentUserId = result.userId,
+                                accessToken = ""
+                            ),
+                            isLoading = false,
+                            statusMessage = "Entered Demo Mode with sample activities"
+                        )
+                    }
+                    generateRecommendations()
+                }
+                is AuthResult.Error -> _localState.update {
+                    it.copy(isLoading = false, authError = result.message)
+                }
             }
         }
     }
@@ -330,7 +347,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     repository.syncFromSupabase()
                     refreshDayQuestState()
                     _localState.update {
-                    it.copy(isLoading = false, statusMessage = "Welcome back to Outsy!")
+                    it.copy(sessionOverride = null, isLoading = false, statusMessage = "Welcome back to Outsy!")
                     }
                 }
                 is AuthResult.Error -> _localState.update {
@@ -356,6 +373,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     generateRecommendations()
                     _localState.update {
                         it.copy(
+                            sessionOverride = null,
                             isLoading = false,
                             statusMessage = if (res.mode.name.contains("DEMO")) {
                                 "Profile created in local Demo Mode!"
@@ -375,7 +393,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun logout() {
         viewModelScope.launch {
             repository.logout()
-            _localState.update { it.copy(statusMessage = "Signed out") }
+            _localState.update { it.copy(sessionOverride = null, statusMessage = "Signed out") }
         }
     }
 
