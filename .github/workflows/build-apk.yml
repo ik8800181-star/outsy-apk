@@ -3,6 +3,9 @@ name: Build Outsy APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/dayquest-free-time-coach
   push:
     branches:
       - main
