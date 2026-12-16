@@ -89,6 +89,13 @@ class OutsyRecommendationAndJourneyTest {
         // Step 5: Navigate to Profile tab
         composeRule.onNodeWithTag("tab_profile").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_edit_button"))
         composeRule.onNodeWithTag("profile_edit_button").assertIsDisplayed()
+
+        // Step 6: The daily coach is reachable from the DayQuest tab.
+        composeRule.onNodeWithTag("tab_day_quest").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Daily coach").assertIsDisplayed()
+        composeRule.onNodeWithTag("coach_generate").performScrollTo().assertIsDisplayed()
     }
 }
