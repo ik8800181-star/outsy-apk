@@ -127,18 +127,17 @@ fun ActivityDetailScreen(
                     imageUrl = activity.imageUrl,
                     category = activity.category,
                     contentDescription = activity.title,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    artworkModifier = Modifier.padding(bottom = 72.dp)
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.4f),
-                                    Color.Transparent,
-                                    OutsyNavyDeep.copy(alpha = 0.85f)
-                                )
+                                0.38f to Color.Transparent,
+                                0.72f to OutsyNavyDeep.copy(alpha = 0.74f),
+                                1f to OutsyNavyDeep.copy(alpha = 0.94f)
                             )
                         )
                 )

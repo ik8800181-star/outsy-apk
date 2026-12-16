@@ -1,0 +1,55 @@
+Outsy activity illustrations
+Microsoft Fluent Emoji
+https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc
+
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
+
+
+Source files
+activity_cricket.png  assets/Cricket game/3D/cricket_game_3d.png
+activity_football.png  assets/Soccer ball/3D/soccer_ball_3d.png
+activity_basketball.png  assets/Basketball/3D/basketball_3d.png
+activity_badminton.png  assets/Badminton/3D/badminton_3d.png
+activity_tennis.png  assets/Tennis/3D/tennis_3d.png
+activity_running.png  assets/Person running/Default/3D/person_running_3d_default.png
+activity_cycling.png  assets/Bicycle/3D/bicycle_3d.png
+activity_hiking.png  assets/Mountain/3D/mountain_3d.png
+activity_gym.png  assets/Person lifting weights/Default/3D/person_lifting_weights_3d_default.png
+activity_yoga.png  assets/Person in lotus position/Default/3D/person_in_lotus_position_3d_default.png
+activity_board_games.png  assets/Game die/3D/game_die_3d.png
+activity_group_hangouts.png  assets/Speech balloon/3D/speech_balloon_3d.png
+activity_cafe_meetups.png  assets/Hot beverage/3D/hot_beverage_3d.png
+activity_community_events.png  assets/Megaphone/3D/megaphone_3d.png
+activity_food_exploration.png  assets/Pot of food/3D/pot_of_food_3d.png
+activity_movie_meetups.png  assets/Clapper board/3D/clapper_board_3d.png
+activity_photography.png  assets/Camera/3D/camera_3d.png
+activity_painting.png  assets/Artist palette/3D/artist_palette_3d.png
+activity_sketching.png  assets/Pencil/3D/pencil_3d.png
+activity_music.png  assets/Headphone/3D/headphone_3d.png
+activity_content_creation.png  assets/Video camera/3D/video_camera_3d.png
+activity_book_clubs.png  assets/Books/3D/books_3d.png
+activity_coding_meetups.png  assets/Laptop/3D/laptop_3d.png
+activity_workshops.png  assets/Gear/3D/gear_3d.png
+activity_language_exchange.png  assets/Globe with meridians/3D/globe_with_meridians_3d.png
+activity_educational_events.png  assets/Graduation cap/3D/graduation_cap_3d.png
+activity_city_exploration.png  assets/Compass/3D/compass_3d.png

@@ -21,29 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.Coffee
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.DirectionsBike
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.SportsBasketball
-import androidx.compose.material.icons.filled.SportsCricket
-import androidx.compose.material.icons.filled.SportsSoccer
-import androidx.compose.material.icons.filled.SportsTennis
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
@@ -79,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -101,11 +79,34 @@ import com.example.ui.theme.OutsyNavyDeep
 import com.example.ui.theme.OutsyNavyLight
 
 @DrawableRes
-fun drawableForCategory(category: ActivityCategory): Int = when (category.group) {
-    ActivityGroup.SPORTS_FITNESS -> R.drawable.img_cat_sports
-    ActivityGroup.SOCIAL -> R.drawable.img_cat_social
-    ActivityGroup.CREATIVE -> R.drawable.img_cat_creative
-    ActivityGroup.LEARNING_EXPLORATION -> R.drawable.img_hero_outsy
+fun drawableForCategory(category: ActivityCategory): Int = when (category) {
+    ActivityCategory.CRICKET -> R.drawable.activity_cricket
+    ActivityCategory.FOOTBALL -> R.drawable.activity_football
+    ActivityCategory.BASKETBALL -> R.drawable.activity_basketball
+    ActivityCategory.BADMINTON -> R.drawable.activity_badminton
+    ActivityCategory.TENNIS -> R.drawable.activity_tennis
+    ActivityCategory.RUNNING -> R.drawable.activity_running
+    ActivityCategory.CYCLING -> R.drawable.activity_cycling
+    ActivityCategory.HIKING -> R.drawable.activity_hiking
+    ActivityCategory.GYM -> R.drawable.activity_gym
+    ActivityCategory.YOGA -> R.drawable.activity_yoga
+    ActivityCategory.BOARD_GAMES -> R.drawable.activity_board_games
+    ActivityCategory.GROUP_HANGOUTS -> R.drawable.activity_group_hangouts
+    ActivityCategory.CAFE_MEETUPS -> R.drawable.activity_cafe_meetups
+    ActivityCategory.COMMUNITY_EVENTS -> R.drawable.activity_community_events
+    ActivityCategory.FOOD_EXPLORATION -> R.drawable.activity_food_exploration
+    ActivityCategory.MOVIE_MEETUPS -> R.drawable.activity_movie_meetups
+    ActivityCategory.PHOTOGRAPHY -> R.drawable.activity_photography
+    ActivityCategory.PAINTING -> R.drawable.activity_painting
+    ActivityCategory.SKETCHING -> R.drawable.activity_sketching
+    ActivityCategory.MUSIC -> R.drawable.activity_music
+    ActivityCategory.CONTENT_CREATION -> R.drawable.activity_content_creation
+    ActivityCategory.BOOK_CLUBS -> R.drawable.activity_book_clubs
+    ActivityCategory.CODING_MEETUPS -> R.drawable.activity_coding_meetups
+    ActivityCategory.WORKSHOPS -> R.drawable.activity_workshops
+    ActivityCategory.LANGUAGE_EXCHANGE -> R.drawable.activity_language_exchange
+    ActivityCategory.EDUCATIONAL_EVENTS -> R.drawable.activity_educational_events
+    ActivityCategory.CITY_EXPLORATION -> R.drawable.activity_city_exploration
 }
 
 @Composable
@@ -113,84 +114,42 @@ fun ActivityCoverImage(
     imageUrl: String?,
     category: ActivityCategory,
     contentDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    artworkModifier: Modifier = Modifier
 ) {
-    val fallback = drawableForCategory(category)
-    if (!imageUrl.isNullOrBlank()) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = contentDescription,
-            placeholder = painterResource(fallback),
-            error = painterResource(fallback),
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-        )
-    } else {
-        // Clean, recognisable category artwork: one clear symbol on a calm
-        // background. Real event photos are shown only when the host supplies one.
-        Box(
-            modifier = modifier.background(Color(0xFFF2F5F1)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = activityCategoryIcon(category),
+    val accent = when (category.group) {
+        ActivityGroup.SPORTS_FITNESS -> Color(0xFF3486E8)
+        ActivityGroup.SOCIAL -> Color(0xFFEE8C46)
+        ActivityGroup.CREATIVE -> Color(0xFF9969E0)
+        ActivityGroup.LEARNING_EXPLORATION -> Color(0xFF18A982)
+    }
+    var photoReady by remember(imageUrl) { mutableStateOf(false) }
+    Box(
+        modifier = modifier.background(lerp(MaterialTheme.colorScheme.surface, accent, 0.11f)),
+        contentAlignment = Alignment.Center
+    ) {
+        // Keep the category visible on slow connections or a failed download.
+        // Crop only the host's photo, never the illustration or its equipment.
+        if (!photoReady) {
+            Image(
+                painter = painterResource(drawableForCategory(category)),
                 contentDescription = contentDescription,
-                tint = activityCategoryTint(category),
-                modifier = Modifier.size(88.dp)
+                contentScale = ContentScale.Fit,
+                modifier = artworkModifier.size(96.dp)
+            )
+        }
+        if (!imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = if (photoReady) contentDescription else null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+                onLoading = { photoReady = false },
+                onError = { photoReady = false },
+                onSuccess = { photoReady = true }
             )
         }
     }
-}
-
-private fun activityCategoryIcon(category: ActivityCategory): ImageVector = when (category) {
-    ActivityCategory.CRICKET -> Icons.Filled.SportsCricket
-    ActivityCategory.FOOTBALL -> Icons.Filled.SportsSoccer
-    ActivityCategory.BASKETBALL -> Icons.Filled.SportsBasketball
-    ActivityCategory.BADMINTON, ActivityCategory.TENNIS -> Icons.Filled.SportsTennis
-    ActivityCategory.RUNNING -> Icons.Filled.DirectionsRun
-    ActivityCategory.CYCLING -> Icons.Filled.DirectionsBike
-    ActivityCategory.HIKING -> Icons.Filled.Hiking
-    ActivityCategory.GYM -> Icons.Filled.FitnessCenter
-    ActivityCategory.YOGA -> Icons.Filled.SelfImprovement
-    ActivityCategory.BOARD_GAMES -> Icons.Filled.Extension
-    ActivityCategory.GROUP_HANGOUTS, ActivityCategory.COMMUNITY_EVENTS -> Icons.Filled.Groups
-    ActivityCategory.CAFE_MEETUPS -> Icons.Filled.Coffee
-    ActivityCategory.FOOD_EXPLORATION -> Icons.Filled.Restaurant
-    ActivityCategory.MOVIE_MEETUPS -> Icons.Filled.Movie
-    ActivityCategory.PHOTOGRAPHY -> Icons.Filled.PhotoCamera
-    ActivityCategory.PAINTING, ActivityCategory.SKETCHING -> Icons.Filled.Brush
-    ActivityCategory.MUSIC -> Icons.Filled.MusicNote
-    ActivityCategory.CONTENT_CREATION -> Icons.Filled.Videocam
-    ActivityCategory.BOOK_CLUBS -> Icons.Filled.MenuBook
-    ActivityCategory.CODING_MEETUPS -> Icons.Filled.Code
-    ActivityCategory.WORKSHOPS -> Icons.Filled.Extension
-    ActivityCategory.LANGUAGE_EXCHANGE -> Icons.Filled.Translate
-    ActivityCategory.EDUCATIONAL_EVENTS -> Icons.Filled.School
-    ActivityCategory.CITY_EXPLORATION -> Icons.Filled.Explore
-}
-
-private fun activityCategoryTint(category: ActivityCategory): Color = when (category) {
-    ActivityCategory.CRICKET, ActivityCategory.BADMINTON, ActivityCategory.TENNIS,
-    ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING ->
-        Color(0xFF176B52)
-    ActivityCategory.FOOTBALL, ActivityCategory.BASKETBALL ->
-        Color(0xFF245D91)
-    ActivityCategory.GYM, ActivityCategory.YOGA ->
-        Color(0xFF72529A)
-    ActivityCategory.BOARD_GAMES, ActivityCategory.GROUP_HANGOUTS,
-    ActivityCategory.COMMUNITY_EVENTS ->
-        Color(0xFF59658C)
-    ActivityCategory.CAFE_MEETUPS, ActivityCategory.FOOD_EXPLORATION ->
-        Color(0xFF9A5C32)
-    ActivityCategory.MOVIE_MEETUPS, ActivityCategory.MUSIC ->
-        Color(0xFF79508C)
-    ActivityCategory.PHOTOGRAPHY, ActivityCategory.PAINTING,
-    ActivityCategory.SKETCHING, ActivityCategory.CONTENT_CREATION ->
-        Color(0xFF9A5275)
-    ActivityCategory.BOOK_CLUBS, ActivityCategory.CODING_MEETUPS,
-    ActivityCategory.WORKSHOPS, ActivityCategory.LANGUAGE_EXCHANGE,
-    ActivityCategory.EDUCATIONAL_EVENTS, ActivityCategory.CITY_EXPLORATION ->
-        Color(0xFF356A7A)
 }
 
 @Composable
@@ -353,19 +312,6 @@ fun OutsyActivityCard(
                     category = activity.category,
                     contentDescription = activity.title,
                     modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.25f),
-                                    Color.Transparent,
-                                    OutsyNavyDeep.copy(alpha = 0.72f)
-                                )
-                            )
-                        )
                 )
                 Row(
                     modifier = Modifier
