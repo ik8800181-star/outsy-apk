@@ -424,7 +424,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun generateRecommendations() {
         viewModelScope.launch {
             val query = _localState.value.imFreeQuery
-            val pool = uiState.value.visibleActivities.ifEmpty { DemoSeedData.demoActivities }
+            val pool = uiState.value.visibleActivities
             val recs = recommendationProvider.recommend(query, pool)
             _localState.update {
                 it.copy(recommendations = recs, activeRecommendationIndex = 0)
