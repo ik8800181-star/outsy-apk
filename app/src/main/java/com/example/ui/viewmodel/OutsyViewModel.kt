@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -148,6 +149,10 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         val sessionOverride: UserSessionPrefs? = null
     )
 
+    // Emit an initial snapshot immediately. Without this, combine waits for every
+    // repository/DataStore/Room flow before publishing local auth transitions such
+    // as Continue in Demo Mode. That can leave the auth screen stuck indefinitely
+    // when one upstream flow is delayed (notably in cold start and Robolectric).
     private val coreDataFlow = combine(
         repository.sessionPrefs,
         repository.activities,
@@ -156,6 +161,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         repository.members
     ) { session, activities, profiles, savedIds, members ->
         CoreDataBundle(session, activities, profiles, savedIds, members)
+    }.onStart {
+        emit(CoreDataBundle(UserSessionPrefs(), emptyList(), emptyList(), emptySet(), emptyList()))
     }
 
     private val socialDataFlow = combine(
@@ -164,6 +171,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         repository.blockedUsers
     ) { requests, notifications, blocked ->
         SocialDataBundle(requests, notifications, blocked)
+    }.onStart {
+        emit(SocialDataBundle(emptyList(), emptyList(), emptyList()))
     }
 
     private data class CoreDataBundle(
