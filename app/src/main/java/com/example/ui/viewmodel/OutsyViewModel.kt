@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -144,9 +145,14 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         val recommendations: List<ActivityRecommendation> = emptyList(),
         val activeRecommendationIndex: Int = 0,
         val authError: String? = null,
-        val statusMessage: String? = null
+        val statusMessage: String? = null,
+        val sessionOverride: UserSessionPrefs? = null
     )
 
+    // Emit an initial snapshot immediately. Without this, combine waits for every
+    // repository/DataStore/Room flow before publishing local auth transitions such
+    // as Continue in Demo Mode. That can leave the auth screen stuck indefinitely
+    // when one upstream flow is delayed (notably in cold start and Robolectric).
     private val coreDataFlow = combine(
         repository.sessionPrefs,
         repository.activities,
@@ -155,6 +161,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         repository.members
     ) { session, activities, profiles, savedIds, members ->
         CoreDataBundle(session, activities, profiles, savedIds, members)
+    }.onStart {
+        emit(CoreDataBundle(UserSessionPrefs(), emptyList(), emptyList(), emptySet(), emptyList()))
     }
 
     private val socialDataFlow = combine(
@@ -163,6 +171,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         repository.blockedUsers
     ) { requests, notifications, blocked ->
         SocialDataBundle(requests, notifications, blocked)
+    }.onStart {
+        emit(SocialDataBundle(emptyList(), emptyList(), emptyList()))
     }
 
     private data class CoreDataBundle(
@@ -185,12 +195,15 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         _localState,
         _dayQuestState
     ) { core, social, local, questState ->
-        val currentUser = core.profiles.firstOrNull { it.id == core.session.currentUserId }
-            ?: DemoSeedData.demoCurrentUser.copy(city = core.session.selectedCity)
+        // Publish successful auth transitions immediately; DataStore remains the source of truth
+        // on the next cold start, while its Flow emission may arrive on a later dispatcher turn.
+        val effectiveSession = local.sessionOverride ?: core.session
+        val currentUser = core.profiles.firstOrNull { it.id == effectiveSession.currentUserId }
+            ?: DemoSeedData.demoCurrentUser.copy(city = effectiveSession.selectedCity)
 
         OutsyUiState(
             isLoading = local.isLoading,
-            session = core.session,
+            session = effectiveSession,
             isSupabaseConfigured = repository.isAppwriteConfigured || repository.isSupabaseConfigured,
             currentUser = currentUser,
             allProfiles = core.profiles,
@@ -226,7 +239,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = OutsyUiState()
     )
 
@@ -252,9 +265,13 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 skillLevels = _dayQuestState.value.skillLevels + results.associate { it.skillId to it.estimatedLevel },
                 assessmentCompleted = true
             )
-            _dayQuestState.value = updated
-            try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
-            _localState.update { it.copy(statusMessage = "Skill assessment saved. Your quests have been adjusted.") }
+            try {
+                repository.saveDayQuestState(updated)
+                _dayQuestState.value = updated
+                _localState.update { it.copy(statusMessage = "Skill assessment saved. Your quests have been adjusted.") }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Assessment could not be saved. Please try again.") }
+            }
         }
     }
 
@@ -273,43 +290,31 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun submitDayQuestQuest(questId: String, checkedCriteria: Set<String>, responseText: String) {
         viewModelScope.launch {
-            val quest = DayQuestCatalog.starterQuests.firstOrNull { it.id == questId } ?: return@launch
-            val userId = uiState.value.currentUser.id
-            val submission = QuestSubmission(
-                id = "dq_" + UUID.randomUUID().toString().take(10),
-                questId = questId,
-                userId = userId,
-                textResponse = responseText.trim()
-            )
-            val awarded = quest.criteria.associate { criterion ->
-                criterion.id to if (criterion.id in checkedCriteria) criterion.maxPoints else 0
+            if (DayQuestCatalog.starterQuests.none { it.id == questId }) return@launch
+            if (responseText.isBlank()) {
+                _localState.update { it.copy(statusMessage = "Add a short reflection before submitting.") }
+                return@launch
             }
-            val evaluation = RuleBasedQuestEvaluator().evaluate(submission, quest, awarded)
+            // Checklist selections are self-reported, not verified evidence.
+            // Save the response, but do not award a pass, XP or skill progression
+            // until an actual quiz evaluator or reviewer verifies the submission.
             val previous = _dayQuestState.value
-            val firstPass = evaluation.passed && questId !in previous.completedQuestIds
-            val levels = previous.skillLevels.toMutableMap()
-            if (evaluation.scorePercent >= 85 && firstPass) {
-                quest.skillIds.forEach { skill ->
-                    levels[skill] = ((levels[skill] ?: 1) + 1).coerceAtMost(5)
-                }
-            }
             val updated = previous.copy(
-                completedQuestIds = if (evaluation.passed) previous.completedQuestIds + questId else previous.completedQuestIds,
-                skillLevels = levels,
-                questScores = previous.questScores + (questId to evaluation.scorePercent),
-                questResponses = previous.questResponses + (questId to responseText.trim()),
-                xp = previous.xp + if (firstPass) quest.xpReward else 0
+                questResponses = previous.questResponses + (questId to responseText.trim())
             )
-            _dayQuestState.value = updated
-            try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
-            _localState.update {
-                it.copy(statusMessage = if (evaluation.passed) {
-                    "Quest complete! +" + (if (firstPass) quest.xpReward else 0) + " XP"
-                } else {
-                    "Keep practising. Check the quest criteria and try again."
-                })
+            try {
+                repository.saveDayQuestState(updated)
+                _dayQuestState.value = updated
+                _localState.update {
+                    it.copy(statusMessage = "Submission saved. Skill progress and XP are pending verification.")
+                }
+            } catch (_: Exception) {
+                _localState.update {
+                    it.copy(statusMessage = "Submission could not be saved. Please try again.")
+                }
             }
         }
     }
@@ -323,15 +328,58 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun enterDemoMode() {
+        // Switch the UI immediately. Room/DataStore seeding runs on IO and must
+        // not block the auth screen from transitioning to the app shell.
+        val previous = uiState.value.session
+        val demoUserId = DemoSeedData.demoCurrentUser.id
+        _localState.update {
+            it.copy(
+                isLoading = true,
+                authError = null,
+                sessionOverride = previous.copy(
+                    isLoggedIn = true,
+                    isDemoSession = true,
+                    currentUserId = demoUserId,
+                    accessToken = ""
+                ),
+            )
+        }
+
         viewModelScope.launch {
-            _localState.update { it.copy(isLoading = true, authError = null) }
-            repository.enterDemoMode()
-            generateRecommendations()
-            _localState.update {
-                it.copy(
-                    isLoading = false,
-                    statusMessage = "Entered Demo Mode with sample activities"
+            try {
+                val demoRecommendations = recommendationProvider.recommend(
+                    _localState.value.imFreeQuery,
+                    DemoSeedData.demoActivities
                 )
+                _localState.update {
+                    it.copy(recommendations = demoRecommendations, activeRecommendationIndex = 0)
+                }
+                when (val result = repository.enterDemoMode()) {
+                    is AuthResult.Success -> _localState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = "Entered Demo Mode with sample activities"
+                        )
+                    }
+                    is AuthResult.Error -> _localState.update {
+                        // Demo mode is intentionally usable with bundled sample data.
+                        // A local persistence failure must not bounce the user back to
+                        // the auth screen after the session override has opened the app.
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = "Demo Mode is open for this session, but its login could not be saved. Your sample session may not persist after closing the app."
+                        )
+                    }
+                }
+            } catch (error: Exception) {
+                // Keep the in-memory demo session active even if DataStore/Room setup
+                // fails. The bundled sample content remains available for this run.
+                _localState.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = "Demo Mode is open for this session. Local setup did not finish, so your session may not persist after closing the app."
+                    )
+                }
             }
         }
     }
@@ -348,7 +396,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     repository.syncFromSupabase()
                     refreshDayQuestState()
                     _localState.update {
-                    it.copy(isLoading = false, statusMessage = "Welcome back to Outsy!")
+                    it.copy(sessionOverride = null, isLoading = false, statusMessage = "Welcome back to Outsy!")
                     }
                 }
                 is AuthResult.Error -> _localState.update {
@@ -374,6 +422,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     generateRecommendations()
                     _localState.update {
                         it.copy(
+                            sessionOverride = null,
                             isLoading = false,
                             statusMessage = if (res.mode.name.contains("DEMO")) {
                                 "Profile created in local Demo Mode!"
@@ -393,7 +442,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun logout() {
         viewModelScope.launch {
             repository.logout()
-            _localState.update { it.copy(statusMessage = "Signed out") }
+            _localState.update { it.copy(sessionOverride = null, statusMessage = "Signed out") }
         }
     }
 
@@ -424,7 +473,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun generateRecommendations() {
         viewModelScope.launch {
             val query = _localState.value.imFreeQuery
-            val pool = uiState.value.visibleActivities.ifEmpty { DemoSeedData.demoActivities }
+            val pool = uiState.value.visibleActivities
             val recs = recommendationProvider.recommend(query, pool)
             _localState.update {
                 it.copy(recommendations = recs, activeRecommendationIndex = 0)
@@ -444,31 +493,47 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleSaveActivity(activityId: String) {
         viewModelScope.launch {
             val isSaved = activityId in uiState.value.savedActivityIds
-            repository.toggleSaveActivity(activityId, isSaved)
-            _localState.update {
-                it.copy(statusMessage = if (isSaved) "Removed from saved" else "Saved to your list")
+            try {
+                repository.toggleSaveActivity(activityId, isSaved)
+                _localState.update {
+                    it.copy(statusMessage = if (isSaved) "Removed from saved" else "Saved to your list")
+                }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Could not update saved activities. Please try again.") }
             }
         }
     }
 
     fun joinActivityInstant(activity: OutsyActivity) {
         viewModelScope.launch {
-            repository.joinActivityInstant(activity, uiState.value.currentUser)
-            _localState.update { it.copy(statusMessage = "You joined ${activity.title}!") }
+            try {
+                repository.joinActivityInstant(activity, uiState.value.currentUser)
+                _localState.update { it.copy(statusMessage = "You joined ${activity.title}!") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not join this activity.") }
+            }
         }
     }
 
     fun requestToJoin(activity: OutsyActivity, note: String) {
         viewModelScope.launch {
-            repository.requestToJoin(activity, uiState.value.currentUser, note)
-            _localState.update { it.copy(statusMessage = "Join request sent to ${activity.hostName}") }
+            try {
+                repository.requestToJoin(activity, uiState.value.currentUser, note)
+                _localState.update { it.copy(statusMessage = "Join request sent to ${activity.hostName}") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not send your join request.") }
+            }
         }
     }
 
     fun leaveActivity(activity: OutsyActivity) {
         viewModelScope.launch {
-            repository.leaveActivity(activity, uiState.value.currentUser.id)
-            _localState.update { it.copy(statusMessage = "You left ${activity.title}") }
+            try {
+                repository.leaveActivity(activity, uiState.value.currentUser.id)
+                _localState.update { it.copy(statusMessage = "You left ${activity.title}") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not leave this activity.") }
+            }
         }
     }
 
@@ -540,26 +605,36 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelActivity(activity: OutsyActivity) {
         viewModelScope.launch {
-            repository.cancelActivity(activity)
-            _localState.update { it.copy(statusMessage = "${activity.title} cancelled") }
+            try {
+                repository.cancelActivity(activity)
+                _localState.update { it.copy(statusMessage = "${activity.title} cancelled") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not cancel this activity.") }
+            }
         }
     }
 
     fun resolveJoinRequest(request: JoinRequest, activity: OutsyActivity, accept: Boolean) {
         viewModelScope.launch {
-            repository.resolveJoinRequest(request, activity, accept)
-            _localState.update {
-                it.copy(
-                    statusMessage = if (accept) "${request.requesterName} accepted" else "Request declined"
-                )
+            try {
+                repository.resolveJoinRequest(request, activity, accept)
+                _localState.update {
+                    it.copy(statusMessage = if (accept) "${request.requesterName} accepted" else "Request declined")
+                }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not update this join request.") }
             }
         }
     }
 
     fun removeParticipant(activity: OutsyActivity, userId: String) {
         viewModelScope.launch {
-            repository.removeParticipant(activity, userId)
-            _localState.update { it.copy(statusMessage = "Participant removed") }
+            try {
+                repository.removeParticipant(activity, userId)
+                _localState.update { it.copy(statusMessage = "Participant removed") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not remove this participant.") }
+            }
         }
     }
 

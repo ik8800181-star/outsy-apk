@@ -1,7 +1,6 @@
 package com.example
 
 import com.example.data.local.DemoSeedData
-import com.example.domain.model.ActivityCategory
 import com.example.domain.model.EnergyLevel
 import com.example.domain.model.EnvironmentType
 import com.example.domain.model.ImFreeQuery
@@ -40,7 +39,7 @@ class RuleBasedRecommendationEngineTest {
     }
 
     @Test
-    fun `returns smart fallback ideas when no live activity matches city`() = runTest {
+    fun `returns no invented ideas when no live activity matches city`() = runTest {
         val query = ImFreeQuery(
             availableMinutes = 60,
             maxBudgetPkr = 0,
@@ -52,9 +51,6 @@ class RuleBasedRecommendationEngineTest {
         )
 
         val recommendations = engine.recommend(query, emptyList())
-        assertTrue(recommendations.isNotEmpty())
-        assertTrue(recommendations.first().isIdeaFallback)
-        assertEquals("Tokyo", recommendations.first().activity.city)
-        assertEquals(ActivityCategory.SKETCHING, recommendations.first().activity.category)
+        assertTrue(recommendations.isEmpty())
     }
 }

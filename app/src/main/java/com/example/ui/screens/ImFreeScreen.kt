@@ -349,7 +349,26 @@ fun ImFreeScreen(
         }
 
         // Recommendation Result Card
-        if (activeRec != null) {
+        if (activeRec == null) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().testTag("im_free_no_results"),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("No suitable activities found", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Nothing in the current activity list meets all your selected limits. We won't show an unsuitable or invented event. Try changing one filter or check again later.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        } else {
             val activity = activeRec.activity
             val isSaved = activity.id in state.savedActivityIds
 
@@ -390,7 +409,7 @@ fun ImFreeScreen(
                             ) {
                                 Surface(shape = RoundedCornerShape(10.dp), color = OutsyLime) {
                                     Text(
-                                        text = "${activeRec.matchScore}% Match",
+                                        text = "Fit score: ${activeRec.matchScore}/100",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = OutsyNavyDeep,
