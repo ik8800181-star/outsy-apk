@@ -188,8 +188,18 @@ class AppwriteDataService {
     suspend fun addParticipant(activityId: String, member: ActivityMember, hostId: String) {
         val participant = Role.user(member.userId)
         val host = Role.user(hostId)
+        val attendeeId = java.util.UUID.nameUUIDFromBytes(
+            "${activityId}:${member.userId}".toByteArray(Charsets.UTF_8)
+        ).toString()
+        // Stable IDs make repeated joins idempotent; this lookup also recognizes
+        // older attendee rows that used randomly generated IDs.
+        val existing = db.listRows(
+            DATABASE_ID, ATTENDEES,
+            listOf(Query.equal("activityId", activityId), Query.equal("userId", member.userId), Query.limit(1))
+        )
+        if (existing.rows.isNotEmpty()) return
         db.createRow(
-            DATABASE_ID, ATTENDEES, ID.unique(),
+            DATABASE_ID, ATTENDEES, attendeeId,
             mapOf(
                 "activityId" to activityId,
                 "userId" to member.userId,
@@ -299,7 +309,7 @@ class AppwriteDataService {
         } catch (_: Exception) {
             db.createRow(
                 DATABASE_ID, NOTIFICATIONS, indexId, indexData,
-                listOf(Permission.read(Role.users()), Permission.update(Role.users()))
+                listOf(Permission.read(Role.user(userId)), Permission.update(Role.user(userId)))
             )
         }
     }
@@ -389,7 +399,7 @@ class AppwriteDataService {
         } catch (_: Exception) {
             db.createRow(
                 DATABASE_ID, JOIN_REQUESTS, indexId, indexData,
-                listOf(Permission.read(Role.users()), Permission.update(Role.users()))
+                listOf(Permission.read(Role.user(hostId)), Permission.update(Role.user(hostId)))
             )
         }
     }

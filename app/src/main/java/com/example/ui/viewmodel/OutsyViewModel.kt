@@ -230,7 +230,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = OutsyUiState()
     )
 
@@ -256,9 +256,13 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 skillLevels = _dayQuestState.value.skillLevels + results.associate { it.skillId to it.estimatedLevel },
                 assessmentCompleted = true
             )
-            _dayQuestState.value = updated
-            try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
-            _localState.update { it.copy(statusMessage = "Skill assessment saved. Your quests have been adjusted.") }
+            try {
+                repository.saveDayQuestState(updated)
+                _dayQuestState.value = updated
+                _localState.update { it.copy(statusMessage = "Skill assessment saved. Your quests have been adjusted.") }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Assessment could not be saved. Please try again.") }
+            }
         }
     }
 
@@ -292,10 +296,16 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             val updated = previous.copy(
                 questResponses = previous.questResponses + (questId to responseText.trim())
             )
-            _dayQuestState.value = updated
-            try { repository.saveDayQuestState(updated) } catch (_: Exception) { }
-            _localState.update {
-                it.copy(statusMessage = "Submission saved. Skill progress and XP are pending verification.")
+            try {
+                repository.saveDayQuestState(updated)
+                _dayQuestState.value = updated
+                _localState.update {
+                    it.copy(statusMessage = "Submission saved. Skill progress and XP are pending verification.")
+                }
+            } catch (_: Exception) {
+                _localState.update {
+                    it.copy(statusMessage = "Submission could not be saved. Please try again.")
+                }
             }
         }
     }
@@ -327,14 +337,14 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            val demoRecommendations = recommendationProvider.recommend(
-                _localState.value.imFreeQuery,
-                DemoSeedData.demoActivities
-            )
-            _localState.update {
-                it.copy(recommendations = demoRecommendations, activeRecommendationIndex = 0)
-            }
             try {
+                val demoRecommendations = recommendationProvider.recommend(
+                    _localState.value.imFreeQuery,
+                    DemoSeedData.demoActivities
+                )
+                _localState.update {
+                    it.copy(recommendations = demoRecommendations, activeRecommendationIndex = 0)
+                }
                 when (val result = repository.enterDemoMode()) {
                     is AuthResult.Success -> _localState.update {
                         it.copy(
