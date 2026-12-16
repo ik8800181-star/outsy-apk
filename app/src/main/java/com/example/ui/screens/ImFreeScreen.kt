@@ -292,59 +292,24 @@ fun ImFreeScreen(
             }
         }
 
-        // DayQuest challenge selected for the user's actual free-time window.
+        // Personal ideas remain available even when no real event matches the query.
         item {
-            val challenge = state.dayQuestRecommendations.firstOrNull()
-            if (challenge != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().testTag("im_free_dayquest_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("YOUR DAYQUEST CHALLENGE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        }
-                        Text(challenge.quest.title, style = MaterialTheme.typography.titleLarge)
-                        Text(challenge.quest.description, style = MaterialTheme.typography.bodyMedium)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            InfoPill(text = "${challenge.quest.estimatedMinutes} min", icon = Icons.Filled.Schedule)
-                            InfoPill(text = challenge.quest.difficulty.label, icon = Icons.Filled.BatteryChargingFull)
-                            InfoPill(text = "+${challenge.quest.xpReward} XP", icon = Icons.Rounded.AutoAwesome)
-                        }
-                        Text(challenge.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(
-                            onClick = onOpenDayQuest,
-                            modifier = Modifier.fillMaxWidth().testTag("im_free_start_dayquest"),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = OutsyNavy, contentColor = Color.White)
-                        ) {
-                            Text("Start this challenge", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            } else {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("No exact-fit challenge yet", style = MaterialTheme.typography.titleMedium)
-                        Text("Try a longer free-time window or open DayQuest to explore your skill journey.", style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = onOpenDayQuest) { Text("Explore DayQuest") }
-                    }
+            Card(
+                modifier = Modifier.fillMaxWidth().testTag("im_free_dayquest_card"),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("DAYQUEST · PERSONAL COACH", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text("Not sure what to do right now?", style = MaterialTheme.typography.titleLarge)
+                    Text("Get a short personal plan for your available time: movement, study, creativity, social ideas or a quiet break.")
+                    Text("Suggested tasks, not scheduled events. Works without an event nearby.", style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = onOpenDayQuest,
+                        modifier = Modifier.fillMaxWidth().testTag("im_free_start_dayquest"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OutsyNavy, contentColor = Color.White)
+                    ) { Text("Open my free-time coach", fontWeight = FontWeight.Bold) }
                 }
             }
         }

@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -38,6 +41,7 @@ fun DayQuestScreen(
     onSubmitQuest: (String, Set<String>, String) -> Unit,
     onSubmitTeamMission: (String, String) -> Unit
 ) {
+    var coachMode by rememberSaveable { mutableStateOf(true) }
     var answers by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selectedTeamRole by remember { mutableStateOf(DayQuestCatalog.starterTeamMission.roles.first().id) }
     var teamContribution by remember { mutableStateOf("") }
@@ -52,12 +56,19 @@ fun DayQuestScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("DayQuest", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Build practical skills through short, adaptive challenges.",
+                "Your personal free-time coach and skill-building space.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = coachMode, onClick = { coachMode = true }, label = { Text("Daily coach") })
+            FilterChip(selected = !coachMode, onClick = { coachMode = false }, label = { Text("Skill challenges") })
+        }
+        if (coachMode) {
+            key(state.session.currentUserId, state.session.isDemoSession) { FreeTimeCoachContent(state) }
+        } else {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Your learning journey", style = MaterialTheme.typography.titleLarge)
@@ -161,6 +172,7 @@ fun DayQuestScreen(
                     Text("Submit team contribution")
                 }
             }
+        }
         }
         Spacer(Modifier.height(8.dp))
     }

@@ -3,6 +3,7 @@ package com.example
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -58,7 +59,7 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
 
         // Step 1: Enter Demo Mode from Auth screen
-        composeRule.onNodeWithTag("auth_demo_button").performClick()
+        composeRule.onNodeWithTag("auth_demo_button").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntil(timeoutMillis = 30_000) {
             composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty()
         }
