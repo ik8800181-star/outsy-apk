@@ -154,7 +154,12 @@ fun DiscoverScreen(
             ) {
                 OutlinedTextField(
                     value = filter.query,
-                    onValueChange = { q -> onUpdateFilter { current ->\n                        if (q.isNotBlank()) current.copy(query = q, category = null, group = null)\n                        else current.copy(query = q)\n                    } },
+                    onValueChange = { q ->
+                        onUpdateFilter { current ->
+                            if (q.isNotBlank()) current.copy(query = q, category = null, group = null)
+                            else current.copy(query = q)
+                        }
+                    },
                     placeholder = { Text("Search cricket, football, cafes, workshops...") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
