@@ -390,7 +390,7 @@ fun ImFreeScreen(
                             ) {
                                 Surface(shape = RoundedCornerShape(10.dp), color = OutsyLime) {
                                     Text(
-                                        text = "${activeRec.matchScore}% Match",
+                                        text = "Fit score: ${activeRec.matchScore}/100",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = OutsyNavyDeep,
