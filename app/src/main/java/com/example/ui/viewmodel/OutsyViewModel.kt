@@ -362,20 +362,22 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     is AuthResult.Error -> _localState.update {
+                        // Demo mode is intentionally usable with bundled sample data.
+                        // A local persistence failure must not bounce the user back to
+                        // the auth screen after the session override has opened the app.
                         it.copy(
-                            sessionOverride = null,
                             isLoading = false,
-                            authError = result.message
+                            statusMessage = "Demo Mode is open for this session, but its login could not be saved. Your sample session may not persist after closing the app."
                         )
                     }
                 }
             } catch (error: Exception) {
+                // Keep the in-memory demo session active even if DataStore/Room setup
+                // fails. The bundled sample content remains available for this run.
                 _localState.update {
                     it.copy(
-                        sessionOverride = null,
                         isLoading = false,
-                        authError = error.localizedMessage
-                            ?: "Could not start Demo Mode. Please try again."
+                        statusMessage = "Demo Mode is open for this session. Local setup did not finish, so your session may not persist after closing the app."
                     )
                 }
             }
