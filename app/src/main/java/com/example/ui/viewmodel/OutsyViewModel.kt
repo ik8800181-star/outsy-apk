@@ -273,16 +273,14 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun submitDayQuestQuest(questId: String, checkedCriteria: Set<String>, responseText: String) {
         viewModelScope.launch {
-            val quest = DayQuestCatalog.starterQuests.firstOrNull { it.id == questId } ?: return@launch
-            val userId = uiState.value.currentUser.id
-            val submission = QuestSubmission(
-                id = "dq_" + UUID.randomUUID().toString().take(10),
-                questId = questId,
-                userId = userId,
-                textResponse = responseText.trim()
-            )
+            if (DayQuestCatalog.starterQuests.none { it.id == questId }) return@launch
+            if (responseText.isBlank()) {
+                _localState.update { it.copy(statusMessage = "Add a short reflection before submitting.") }
+                return@launch
+            }
             // Checklist selections are self-reported, not verified evidence.
             // Save the response, but do not award a pass, XP or skill progression
             // until an actual quiz evaluator or reviewer verifies the submission.
