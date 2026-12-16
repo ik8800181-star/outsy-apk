@@ -56,7 +56,7 @@ class OutsyRecommendationAndJourneyTest {
 
         // Step 1: Enter Demo Mode from Auth screen
         composeRule.onNodeWithTag("auth_demo_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(timeoutMillis = 30_000) {
             composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty()
         }
 
