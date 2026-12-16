@@ -309,32 +309,54 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun enterDemoMode() {
+        // Switch the UI immediately. Room/DataStore seeding runs on IO and must
+        // not block the auth screen from transitioning to the app shell.
+        val previous = uiState.value.session
+        val demoUserId = DemoSeedData.demoCurrentUser.id
+        val demoRecommendations = recommendationProvider.recommend(
+            _localState.value.imFreeQuery,
+            DemoSeedData.demoActivities
+        )
+        _localState.update {
+            it.copy(
+                isLoading = true,
+                authError = null,
+                sessionOverride = previous.copy(
+                    isLoggedIn = true,
+                    isDemoSession = true,
+                    currentUserId = demoUserId,
+                    accessToken = ""
+                ),
+                recommendations = demoRecommendations,
+                activeRecommendationIndex = 0
+            )
+        }
+
         viewModelScope.launch {
-            _localState.update { it.copy(isLoading = true, authError = null) }
-            when (val result = repository.enterDemoMode()) {
-                is AuthResult.Success -> {
-                    val previous = uiState.value.session
-                    val demoRecommendations = recommendationProvider.recommend(
-                        _localState.value.imFreeQuery,
-                        DemoSeedData.demoActivities
-                    )
-                    _localState.update {
+            try {
+                when (val result = repository.enterDemoMode()) {
+                    is AuthResult.Success -> _localState.update {
                         it.copy(
-                            sessionOverride = previous.copy(
-                                isLoggedIn = true,
-                                isDemoSession = true,
-                                currentUserId = result.userId,
-                                accessToken = ""
-                            ),
-                            recommendations = demoRecommendations,
-                            activeRecommendationIndex = 0,
                             isLoading = false,
                             statusMessage = "Entered Demo Mode with sample activities"
                         )
                     }
+                    is AuthResult.Error -> _localState.update {
+                        it.copy(
+                            sessionOverride = null,
+                            isLoading = false,
+                            authError = result.message
+                        )
+                    }
                 }
-                is AuthResult.Error -> _localState.update {
-                    it.copy(isLoading = false, authError = result.message)
+            } catch (error: Exception) {
+                _localState.update {
+                    it.copy(
+                        sessionOverride = null,
+                        isLoading = false,
+                        authError = error.localizedMessage
+                            ?: "Could not start Demo Mode. Please try again."
+                    )
                 }
             }
         }
