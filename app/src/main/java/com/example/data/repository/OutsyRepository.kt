@@ -321,58 +321,30 @@ class OutsyRepository(
 
     suspend fun saveOrUpdateActivity(activity: OutsyActivity, isEdit: Boolean): Result<OutsyActivity> =
         withContext(Dispatchers.IO) {
-            val session = prefs.sessionPrefs.first()
-            val finalActivity = activity.copy(isDemo = session.isDemoSession || (!isAppwriteConfigured && !isSupabaseConfigured))
-            dao.upsertActivity(finalActivity.toEntity())
-            if (!isEdit) {
-                dao.upsertMember(
-                    ActivityMemberEntity(
-                        activityId = finalActivity.id,
-                        userId = finalActivity.hostId,
-                        userName = finalActivity.hostName,
-                        username = finalActivity.hostUsername,
-                        avatarUrl = finalActivity.hostAvatarUrl,
-                        role = "host"
-                    )
+            try {
+                val session = prefs.sessionPrefs.first()
+                val finalActivity = activity.copy(
+                    isDemo = session.isDemoSession || (!isAppwriteConfigured && !isSupabaseConfigured)
                 )
-                persistNotification(OutsyNotification(
-                        id = "notif_${UUID.randomUUID().toString().take(8)}",
-                        type = NotificationType.ACTIVITY_REMINDER,
-                        title = "Activity Published",
-                        message = "${finalActivity.title} is now visible in Discover for ${finalActivity.city}.",
-                        activityId = finalActivity.id,
-                        isRead = false,
-                        createdAtLabel = "Just now"
-                    ), finalActivity.hostId)
-            } else {
-                persistNotification(OutsyNotification(
-                        id = "notif_${UUID.randomUUID().toString().take(8)}",
-                        type = NotificationType.ACTIVITY_UPDATED,
-                        title = "Activity Updated",
-                        message = "Details for ${finalActivity.title} were updated.",
-                        activityId = finalActivity.id,
-                        isRead = false,
-                        createdAtLabel = "Just now"
-                    ), finalActivity.hostId)
-            }
 
-            if (isAppwriteConfigured && !session.isDemoSession) {
-                try {
+                // Commit to the configured backend before changing the Room cache.
+                if (isAppwriteConfigured && !session.isDemoSession) {
                     appwriteData.saveActivity(finalActivity, isEdit)
                     if (!isEdit) {
                         try {
                             appwriteData.addParticipant(
                                 finalActivity.id,
-                                ActivityMember(finalActivity.id, finalActivity.hostId, finalActivity.hostName, finalActivity.hostUsername, finalActivity.hostAvatarUrl, "host"),
+                                ActivityMember(
+                                    finalActivity.id, finalActivity.hostId, finalActivity.hostName,
+                                    finalActivity.hostUsername, finalActivity.hostAvatarUrl, "host"
+                                ),
                                 finalActivity.hostId
                             )
-                        } catch (_: Exception) { }
+                        } catch (_: Exception) {
+                            // The activity itself is saved; attendee repair can be retried independently.
+                        }
                     }
-                } catch (e: Exception) {
-                    return@withContext Result.failure(e)
-                }
-            } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
-                try {
+                } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
                     val dto = SupabaseActivityDto(
                         id = finalActivity.id,
                         title = finalActivity.title,
@@ -399,9 +371,7 @@ class OutsyRepository(
                     val bearer = "Bearer ${session.accessToken}"
                     if (isEdit) {
                         supabaseApi!!.updateActivity(
-                            SupabaseConfig.supabaseAnonKey,
-                            bearer,
-                            "eq.${finalActivity.id}",
+                            SupabaseConfig.supabaseAnonKey, bearer, "eq.${finalActivity.id}",
                             mapOf(
                                 "title" to dto.title,
                                 "description" to dto.description,
@@ -417,11 +387,46 @@ class OutsyRepository(
                     } else {
                         supabaseApi!!.createActivity(SupabaseConfig.supabaseAnonKey, bearer, dto)
                     }
-                } catch (_: Exception) {
-                    // Local cache stays updated
                 }
+
+                dao.upsertActivity(finalActivity.toEntity())
+                if (!isEdit) {
+                    dao.upsertMember(
+                        ActivityMemberEntity(
+                            activityId = finalActivity.id,
+                            userId = finalActivity.hostId,
+                            userName = finalActivity.hostName,
+                            username = finalActivity.hostUsername,
+                            avatarUrl = finalActivity.hostAvatarUrl,
+                            role = "host"
+                        )
+                    )
+                    persistNotification(
+                        OutsyNotification(
+                            id = "notif_${UUID.randomUUID().toString().take(8)}",
+                            type = NotificationType.ACTIVITY_REMINDER,
+                            title = "Activity Published",
+                            message = " ${finalActivity.title} is now visible in Discover for ${finalActivity.city}.",
+                            activityId = finalActivity.id, isRead = false, createdAtLabel = "Just now"
+                        ),
+                        finalActivity.hostId
+                    )
+                } else {
+                    persistNotification(
+                        OutsyNotification(
+                            id = "notif_${UUID.randomUUID().toString().take(8)}",
+                            type = NotificationType.ACTIVITY_UPDATED,
+                            title = "Activity Updated",
+                            message = "Details for ${finalActivity.title} were updated.",
+                            activityId = finalActivity.id, isRead = false, createdAtLabel = "Just now"
+                        ),
+                        finalActivity.hostId
+                    )
+                }
+                Result.success(finalActivity)
+            } catch (error: Exception) {
+                Result.failure(error)
             }
-            Result.success(finalActivity)
         }
 
     suspend fun cancelActivity(activity: OutsyActivity) = withContext(Dispatchers.IO) {
