@@ -313,10 +313,6 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         // not block the auth screen from transitioning to the app shell.
         val previous = uiState.value.session
         val demoUserId = DemoSeedData.demoCurrentUser.id
-        val demoRecommendations = recommendationProvider.recommend(
-            _localState.value.imFreeQuery,
-            DemoSeedData.demoActivities
-        )
         _localState.update {
             it.copy(
                 isLoading = true,
@@ -333,6 +329,13 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
+            val demoRecommendations = recommendationProvider.recommend(
+                _localState.value.imFreeQuery,
+                DemoSeedData.demoActivities
+            )
+            _localState.update {
+                it.copy(recommendations = demoRecommendations, activeRecommendationIndex = 0)
+            }
             try {
                 when (val result = repository.enterDemoMode()) {
                     is AuthResult.Success -> _localState.update {
