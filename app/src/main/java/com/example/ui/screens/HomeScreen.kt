@@ -69,18 +69,18 @@ fun HomeScreen(
 ) {
     val active = state.visibleActivities.filter { !it.isCancelled }
     val userInterests = state.currentUser.interests
+    // Only label activities as recommended, nearby, popular or trending when
+    // the underlying data actually supports that claim. Empty sections are hidden.
     val recommended = active.filter { act ->
         userInterests.any { interest ->
             act.category.displayName.contains(interest, true) ||
                 act.title.contains(interest, true)
         }
-    }.ifEmpty { active }.take(5)
+    }.take(5)
 
-    val popular = active.filter { it.isPopular }.ifEmpty { active }.take(5)
-    val nearby = active.filter { it.city.equals(state.currentUser.city, true) }
-        .ifEmpty { active }
-        .take(5)
-    val trending = active.filter { it.isTrending }.ifEmpty { active }.take(5)
+    val popular = active.filter { it.isPopular }.take(5)
+    val nearby = active.filter { it.city.equals(state.currentUser.city, true) }.take(5)
+    val trending = active.filter { it.isTrending }.take(5)
     val upcoming = active.take(4)
 
     LazyColumn(
@@ -261,40 +261,45 @@ fun HomeScreen(
             }
         }
 
-        // Nearby Activities
-        item {
-            HorizontalActivitySection(
-                title = "Nearby in ${state.currentUser.city}",
-                activities = nearby,
-                savedIds = state.savedActivityIds,
-                onSeeAll = onOpenDiscover,
-                onActivityClick = onOpenActivity,
-                onSaveClick = onToggleSave
-            )
+        // Nearby Activities: do not relabel events from another city as nearby.
+        if (nearby.isNotEmpty()) {
+            item {
+                HorizontalActivitySection(
+                    title = "Nearby in ${state.currentUser.city}",
+                    activities = nearby,
+                    savedIds = state.savedActivityIds,
+                    onSeeAll = onOpenDiscover,
+                    onActivityClick = onOpenActivity,
+                    onSaveClick = onToggleSave
+                )
+            }
         }
 
-        // Popular Activities
-        item {
-            HorizontalActivitySection(
-                title = "Popular Right Now",
-                activities = popular,
-                savedIds = state.savedActivityIds,
-                onSeeAll = onOpenDiscover,
-                onActivityClick = onOpenActivity,
-                onSaveClick = onToggleSave
-            )
+        // Popular and trending labels are shown only when backed by their flags.
+        if (popular.isNotEmpty()) {
+            item {
+                HorizontalActivitySection(
+                    title = "Popular Right Now",
+                    activities = popular,
+                    savedIds = state.savedActivityIds,
+                    onSeeAll = onOpenDiscover,
+                    onActivityClick = onOpenActivity,
+                    onSaveClick = onToggleSave
+                )
+            }
         }
 
-        // Trending Experiences
-        item {
-            HorizontalActivitySection(
-                title = "Trending Experiences",
-                activities = trending,
-                savedIds = state.savedActivityIds,
-                onSeeAll = onOpenDiscover,
-                onActivityClick = onOpenActivity,
-                onSaveClick = onToggleSave
-            )
+        if (trending.isNotEmpty()) {
+            item {
+                HorizontalActivitySection(
+                    title = "Trending Experiences",
+                    activities = trending,
+                    savedIds = state.savedActivityIds,
+                    onSeeAll = onOpenDiscover,
+                    onActivityClick = onOpenActivity,
+                    onSaveClick = onToggleSave
+                )
+            }
         }
 
         // Upcoming Meetups (Full rich cards)
