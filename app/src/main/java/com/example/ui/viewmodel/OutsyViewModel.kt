@@ -314,6 +314,10 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val result = repository.enterDemoMode()) {
                 is AuthResult.Success -> {
                     val previous = uiState.value.session
+                    val demoRecommendations = recommendationProvider.recommend(
+                        _localState.value.imFreeQuery,
+                        DemoSeedData.demoActivities
+                    )
                     _localState.update {
                         it.copy(
                             sessionOverride = previous.copy(
@@ -322,11 +326,12 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                                 currentUserId = result.userId,
                                 accessToken = ""
                             ),
+                            recommendations = demoRecommendations,
+                            activeRecommendationIndex = 0,
                             isLoading = false,
                             statusMessage = "Entered Demo Mode with sample activities"
                         )
                     }
-                    generateRecommendations()
                 }
                 is AuthResult.Error -> _localState.update {
                     it.copy(isLoading = false, authError = result.message)
