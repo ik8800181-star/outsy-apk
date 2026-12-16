@@ -69,7 +69,7 @@ class OutsyRepository(
     private val dao = db.outsyDao()
 
     val isSupabaseConfigured: Boolean
-        get() = SupabaseConfig.isConfigured && supabaseApi != null
+        get() = false // Appwrite is the only live backend; Supabase is retained for migration reference.
 
     val isAppwriteConfigured: Boolean
         get() = appwriteAuth.isConfigured
@@ -138,6 +138,8 @@ class OutsyRepository(
                 city = prefs.sessionPrefs.first().selectedCity, bio = "Welcome to Outsy!"
             )
             try { appwriteData.publishPublicProfile(profile) } catch (_: Exception) { }
+            db.clearAllTables()
+            prefs.resetDemoSeeded()
             dao.upsertProfile(profile.toEntity())
             prefs.saveSession(userId = user.id, accessToken = "", isDemo = false)
             prefs.setSelectedCity(profile.city)
@@ -153,9 +155,10 @@ class OutsyRepository(
                 return@withContext AuthResult.Error("Outsy's Appwrite connection is not configured. Please check the app setup.")
             }
             try {
-                ensureDemoDataSeeded()
                 val (user, profile) = appwriteAuth.register(name, username, city, email, password)
                 try { appwriteData.publishPublicProfile(profile) } catch (_: Exception) { }
+                db.clearAllTables()
+                prefs.resetDemoSeeded()
                 dao.upsertProfile(profile.toEntity())
                 prefs.saveSession(userId = user.id, accessToken = "", isDemo = false)
                 prefs.setSelectedCity(profile.city)
@@ -170,6 +173,8 @@ class OutsyRepository(
             try { appwriteAuth.signOut() } catch (_: Exception) { /* Clear local session even if network is unavailable. */ }
         }
         prefs.clearSession()
+        db.clearAllTables()
+        prefs.resetDemoSeeded()
     }
     suspend fun syncFromSupabase() = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
@@ -274,9 +279,21 @@ class OutsyRepository(
 
     suspend fun uploadImageIfRemote(bucket: String, uri: Uri, ownerId: String): String = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: return@withContext uri.toString()
+        if (session.isDemoSession) return@withContext uri.toString()
+        check(isAppwriteConfigured) { "Live image storage is unavailable." }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                check(output.size() + count <= 10 * 1024 * 1024) { "Image exceeds 10 MB." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: error("Could not read the selected image.")
         val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+        check(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Select a JPEG, PNG or WebP image." }
         val extension = when {
             mimeType.contains("png", ignoreCase = true) -> "png"
             mimeType.contains("webp", ignoreCase = true) -> "webp"
@@ -296,8 +313,8 @@ class OutsyRepository(
                     )
                 )
                 "${AppwriteConfig.endpoint}/storage/buckets/outsy-media/files/${file.id}/view?project=${AppwriteConfig.projectId}"
-            } catch (_: Exception) {
-                uri.toString()
+            } catch (error: Exception) {
+                throw error
             }
         }
         if (!isSupabaseConfigured || session.isDemoSession || session.accessToken.isBlank()) {

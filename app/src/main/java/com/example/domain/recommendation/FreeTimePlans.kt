@@ -1,0 +1,54 @@
+package com.example.domain.recommendation
+
+import com.example.domain.model.*
+import java.text.SimpleDateFormat
+import java.text.ParsePosition
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+data class FreeTimeIdea(val title: String, val category: ActivityCategory, val minutes: Int, val steps: String)
+
+/** Separate self-directed ideas from event records. Pakistan local time for the current launch market. */
+object FreeTimePlans {
+    private val zone = TimeZone.getTimeZone("Asia/Karachi")
+    private fun parse(value: String, pattern: String): Long? {
+        val format = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false; timeZone = zone }
+        val position = ParsePosition(0)
+        return format.parse(value, position)?.time?.takeIf { position.index == value.length }
+    }
+    private fun dayString(epoch: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }.format(epoch)
+    fun fitsWindow(activity: OutsyActivity, availableMinutes: Int, now: Long = System.currentTimeMillis()): Boolean {
+        if (availableMinutes <= 0 || activity.durationMinutes <= 0) return false
+        val date = activity.date.trim()
+        val calendar = Calendar.getInstance(zone).apply { timeInMillis = activity.createdAtEpochMs }
+        val normalized = when (date.lowercase(Locale.US)) {
+            "today" -> dayString(calendar.timeInMillis)
+            "tomorrow" -> { calendar.add(Calendar.DAY_OF_YEAR, 1); dayString(calendar.timeInMillis) }
+            else -> if (parse(date, "yyyy-MM-dd") != null) date else return false
+        }
+        val value = "$normalized ${activity.time.trim()}"
+        val start = parse(value, "yyyy-MM-dd h:mm a") ?: parse(value, "yyyy-MM-dd HH:mm") ?: return false
+        return start >= now && start + activity.durationMinutes * 60_000L <= now + availableMinutes * 60_000L
+    }
+    fun ideas(query: ImFreeQuery): List<FreeTimeIdea> {
+        if (query.availableMinutes < 15 || query.maxBudgetPkr < 0) return emptyList()
+        val minutes = query.availableMinutes.coerceAtMost(60)
+        val group = query.socialPreference == SocialPreference.SOCIAL
+        val indoor = query.environmentType != EnvironmentType.OUTDOOR
+        val outdoor = query.environmentType != EnvironmentType.INDOOR
+        val ideas = mutableListOf<FreeTimeIdea>()
+        fun add(title: String, category: ActivityCategory, steps: String) { ideas += FreeTimeIdea(title, category, minutes, steps) }
+        if (indoor) when (query.energyLevel) {
+            EnergyLevel.LOW -> add(if (group) "Reading discussion" else "Quiet reading break", ActivityCategory.BOOK_CLUBS, "Choose a book or article you have; read, note three takeaways, then reflect or discuss.")
+            EnergyLevel.MEDIUM -> add(if (group) "Creative challenge with a friend" else "Creative reset", ActivityCategory.SKETCHING, "Gather paper or a phone, choose a subject, sketch in short rounds and review your work.")
+            EnergyLevel.HIGH -> add("At-home movement session", ActivityCategory.GYM, "Clear a safe space, warm up, choose movements at your own pace, then cool down.")
+        }
+        if (outdoor) when (query.energyLevel) {
+            EnergyLevel.LOW -> add("Mindful outdoor break", ActivityCategory.PHOTOGRAPHY, "Choose a familiar safe route, notice details and capture a few photos; return before your time is up.")
+            EnergyLevel.MEDIUM -> add(if (group) "Invite a friend for a walk" else "Explore on foot", ActivityCategory.CITY_EXPLORATION, "Pick a familiar safe public route, leave time for the return, and take a short break.")
+            EnergyLevel.HIGH -> add("Practice your own skills", ActivityCategory.FOOTBALL, "Use equipment already available, choose a safe permitted space, warm up, practise and finish with a cool-down.")
+        }
+        return ideas.sortedByDescending { idea -> query.selectedInterests.any { interest -> idea.category.displayName.contains(interest, true) || idea.title.contains(interest, true) } }
+    }
+}

@@ -12,6 +12,7 @@ on:
       - feature/dayquest-free-time-coach
       - fix/product-quality-remediation
       - improve/real-world-quality
+      - improve/commercial-quality-v1
 
 concurrency:
   group: outsy-apk-${{ github.ref }}

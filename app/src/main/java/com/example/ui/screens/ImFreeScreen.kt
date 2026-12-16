@@ -79,10 +79,10 @@ fun ImFreeScreen(
     modifier: Modifier = Modifier
 ) {
     val query = state.imFreeQuery
-    val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)
+    val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)?.takeIf { it.activity.isDemo == state.session.isDemoSession }
 
-    val timeOptions = listOf(30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 180 to "3+ hrs")
-    val budgetOptions = listOf(0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500+ PKR")
+    val timeOptions = listOf(30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
+    val budgetOptions = listOf(0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500 PKR")
     val interestChoices = DemoSeedData.availableInterests.take(10)
 
     LazyColumn(
@@ -126,7 +126,7 @@ fun ImFreeScreen(
                         color = Color.White
                     )
                     Text(
-                        text = "Rule-based smart matcher tailored to your time, budget, energy, and mood.",
+                        text = "Find activities that fit your time, budget and mood, or make a plan of your own.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.82f)
                     )
@@ -285,7 +285,7 @@ fun ImFreeScreen(
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = OutsyLime)
                         Spacer(Modifier.size(8.dp))
-                        Text("Find My Best Match", fontWeight = FontWeight.Bold)
+                        Text("Find activities", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -360,9 +360,9 @@ fun ImFreeScreen(
                         modifier = Modifier.padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("No suitable activities found", style = MaterialTheme.typography.titleMedium)
+                        Text("No matching events in this list", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Nothing in the current activity list meets all your selected limits. We won't show an unsuitable or invented event. Try changing one filter or check again later.",
+                            "No listed event fits your current time and preferences. Try a different filter or use the ideas below.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -374,7 +374,7 @@ fun ImFreeScreen(
 
             item {
                 Text(
-                    text = "Top Suggestion (${state.activeRecommendationIndex + 1} of ${state.recommendations.size})",
+                    text = "${if (activity.isDemo) "Sample event" else "Listed activity"} (${state.activeRecommendationIndex + 1} of ${state.recommendations.size})",
                     style = MaterialTheme.typography.titleLarge
                 )
             }
@@ -475,6 +475,9 @@ fun ImFreeScreen(
                                 )
                             }
 
+                            Text("${activity.date} · ${activity.time} · ${activity.venue}, ${activity.city}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Check availability and travel time with the host before leaving.", style = MaterialTheme.typography.bodySmall)
+
                             // 5 Required Actions
                             Button(
                                 onClick = { onTryActivity(activity.id) },
@@ -488,7 +491,7 @@ fun ImFreeScreen(
                                     .height(48.dp)
                                     .testTag("im_free_try_button")
                             ) {
-                                Text("Try This Activity", fontWeight = FontWeight.Bold)
+                                Text("View activity details", fontWeight = FontWeight.Bold)
                             }
 
                             Row(
@@ -540,7 +543,7 @@ fun ImFreeScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.size(4.dp))
-                                    Text("Show Another")
+                                    Text("Surprise me")
                                 }
                                 OutlinedButton(
                                     onClick = { onExploreSimilar(activity.category) },
@@ -562,6 +565,22 @@ fun ImFreeScreen(
             }
         }
 
+        item {
+            val ideas = com.example.domain.recommendation.FreeTimePlans.ideas(query)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Make your own plan", style = MaterialTheme.typography.titleLarge)
+                    Text("Ideas only — not listed events, bookings, or confirmed venues. Use what you already have; check any local costs yourself.", style = MaterialTheme.typography.bodySmall)
+                    if (ideas.isEmpty()) Text("Try a longer time window.")
+                    ideas.forEach { idea ->
+                        Text(idea.title, style = MaterialTheme.typography.titleMedium)
+                        Text("${idea.minutes} min · ${idea.steps}", style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = { onFindPeople(idea.category) }) { Text("Find related activities") }
+                    }
+                }
+            }
+        }
         item { Spacer(Modifier.height(12.dp)) }
     }
 }

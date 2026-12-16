@@ -66,7 +66,9 @@ class UserPreferencesManager(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.IS_LOGGED_IN] = false
             prefs[Keys.IS_DEMO_SESSION] = false
-            prefs[Keys.ACCESS_TOKEN] = ""
+            prefs.remove(Keys.ACCESS_TOKEN)
+            prefs.remove(Keys.CURRENT_USER_ID)
+            prefs.remove(Keys.SHARE_LOCATION)
         }
     }
 
@@ -86,6 +88,10 @@ class UserPreferencesManager(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SHARE_LOCATION] = enabled
         }
+    }
+
+    suspend fun resetDemoSeeded() {
+        context.dataStore.edit { it.remove(Keys.DEMO_SEEDED) }
     }
 
     suspend fun markDemoSeeded() {
