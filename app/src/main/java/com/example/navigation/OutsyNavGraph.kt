@@ -127,7 +127,8 @@ fun OutsyApp(
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+    // The home tab is the start destination; render it while NavHost restores its first entry.
+    val currentRoute = backStackEntry?.destination?.route ?: OutsyRoutes.HOME
     val showBottomBar = currentRoute in bottomTabs.map { it.route }
 
     Scaffold(
