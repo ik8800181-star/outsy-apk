@@ -99,12 +99,7 @@ data class OutsyUiState(
     val filteredDiscoverActivities: List<OutsyActivity>
         get() = visibleActivities.filter { act ->
             val q = discoverFilter.query.trim()
-            val matchesQuery = q.isEmpty() ||
-                act.title.contains(q, ignoreCase = true) ||
-                act.description.contains(q, ignoreCase = true) ||
-                act.venue.contains(q, ignoreCase = true) ||
-                act.city.contains(q, ignoreCase = true) ||
-                act.category.displayName.contains(q, ignoreCase = true)
+            val matchesQuery = com.example.domain.search.ActivitySearch.matches(act, q)
 
             val matchesCat = discoverFilter.category == null || act.category == discoverFilter.category
             val matchesGroup = discoverFilter.group == null || act.category.group == discoverFilter.group
