@@ -11,6 +11,7 @@ on:
       - migration/appwrite-backend
       - feature/dayquest-free-time-coach
       - fix/product-quality-remediation
+      - improve/real-world-quality
 
 concurrency:
   group: outsy-apk-${{ github.ref }}
