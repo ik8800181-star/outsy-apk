@@ -56,7 +56,7 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
 
         when (query.socialPreference) {
             SocialPreference.SOLO -> if (!activity.isSoloFriendly) return false
-            SocialPreference.SOCIAL -> if (activity.isSoloFriendly || activity.maxParticipants <= 1) return false
+            SocialPreference.SOCIAL -> if (activity.maxParticipants <= 1) return false
             SocialPreference.EITHER -> Unit
         }
 
