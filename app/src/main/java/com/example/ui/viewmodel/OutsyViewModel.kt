@@ -482,31 +482,47 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleSaveActivity(activityId: String) {
         viewModelScope.launch {
             val isSaved = activityId in uiState.value.savedActivityIds
-            repository.toggleSaveActivity(activityId, isSaved)
-            _localState.update {
-                it.copy(statusMessage = if (isSaved) "Removed from saved" else "Saved to your list")
+            try {
+                repository.toggleSaveActivity(activityId, isSaved)
+                _localState.update {
+                    it.copy(statusMessage = if (isSaved) "Removed from saved" else "Saved to your list")
+                }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Could not update saved activities. Please try again.") }
             }
         }
     }
 
     fun joinActivityInstant(activity: OutsyActivity) {
         viewModelScope.launch {
-            repository.joinActivityInstant(activity, uiState.value.currentUser)
-            _localState.update { it.copy(statusMessage = "You joined ${activity.title}!") }
+            try {
+                repository.joinActivityInstant(activity, uiState.value.currentUser)
+                _localState.update { it.copy(statusMessage = "You joined ${activity.title}!") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not join this activity.") }
+            }
         }
     }
 
     fun requestToJoin(activity: OutsyActivity, note: String) {
         viewModelScope.launch {
-            repository.requestToJoin(activity, uiState.value.currentUser, note)
-            _localState.update { it.copy(statusMessage = "Join request sent to ${activity.hostName}") }
+            try {
+                repository.requestToJoin(activity, uiState.value.currentUser, note)
+                _localState.update { it.copy(statusMessage = "Join request sent to ${activity.hostName}") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not send your join request.") }
+            }
         }
     }
 
     fun leaveActivity(activity: OutsyActivity) {
         viewModelScope.launch {
-            repository.leaveActivity(activity, uiState.value.currentUser.id)
-            _localState.update { it.copy(statusMessage = "You left ${activity.title}") }
+            try {
+                repository.leaveActivity(activity, uiState.value.currentUser.id)
+                _localState.update { it.copy(statusMessage = "You left ${activity.title}") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not leave this activity.") }
+            }
         }
     }
 
@@ -578,26 +594,36 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelActivity(activity: OutsyActivity) {
         viewModelScope.launch {
-            repository.cancelActivity(activity)
-            _localState.update { it.copy(statusMessage = "${activity.title} cancelled") }
+            try {
+                repository.cancelActivity(activity)
+                _localState.update { it.copy(statusMessage = "${activity.title} cancelled") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not cancel this activity.") }
+            }
         }
     }
 
     fun resolveJoinRequest(request: JoinRequest, activity: OutsyActivity, accept: Boolean) {
         viewModelScope.launch {
-            repository.resolveJoinRequest(request, activity, accept)
-            _localState.update {
-                it.copy(
-                    statusMessage = if (accept) "${request.requesterName} accepted" else "Request declined"
-                )
+            try {
+                repository.resolveJoinRequest(request, activity, accept)
+                _localState.update {
+                    it.copy(statusMessage = if (accept) "${request.requesterName} accepted" else "Request declined")
+                }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not update this join request.") }
             }
         }
     }
 
     fun removeParticipant(activity: OutsyActivity, userId: String) {
         viewModelScope.launch {
-            repository.removeParticipant(activity, userId)
-            _localState.update { it.copy(statusMessage = "Participant removed") }
+            try {
+                repository.removeParticipant(activity, userId)
+                _localState.update { it.copy(statusMessage = "Participant removed") }
+            } catch (error: Exception) {
+                _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not remove this participant.") }
+            }
         }
     }
 
