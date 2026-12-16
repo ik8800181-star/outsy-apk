@@ -426,19 +426,20 @@ class OutsyRepository(
 
     suspend fun cancelActivity(activity: OutsyActivity) = withContext(Dispatchers.IO) {
         val updated = activity.copy(isCancelled = true)
-        saveOrUpdateActivity(updated, isEdit = true)
+        saveOrUpdateActivity(updated, isEdit = true).getOrThrow()
         persistNotification(OutsyNotification(
-                id = "notif_${UUID.randomUUID().toString().take(8)}",
-                type = NotificationType.ACTIVITY_CANCELLED,
-                title = "Activity Cancelled",
-                message = "${activity.title} has been cancelled by the host.",
-                activityId = activity.id,
-                isRead = false,
-                createdAtLabel = "Just now"
-            ), activity.hostId)
+            id = "notif_${UUID.randomUUID().toString().take(8)}",
+            type = NotificationType.ACTIVITY_CANCELLED,
+            title = "Activity Cancelled",
+            message = "${activity.title} has been cancelled by the host.",
+            activityId = activity.id,
+            isRead = false,
+            createdAtLabel = "Just now"
+        ), activity.hostId)
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            dao.observeMembers().first().filter { it.activityId == activity.id && it.userId != activity.hostId }
+            dao.observeMembers().first()
+                .filter { it.activityId == activity.id && it.userId != activity.hostId }
                 .forEach { member ->
                     try {
                         appwriteData.createNotification(
@@ -451,67 +452,73 @@ class OutsyRepository(
                                 activityId = activity.id
                             )
                         )
-                    } catch (_: Exception) { }
+                    } catch (_: Exception) {
+                        // Activity cancellation is committed; a notification can be retried separately.
+                    }
                 }
         }
     }
 
-    suspend fun toggleSaveActivity(activityId: String, currentlySaved: Boolean) = withContext(Dispatchers.IO) {
+        suspend fun toggleSaveActivity(activityId: String, currentlySaved: Boolean) = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
-        if (currentlySaved) {
-            dao.unsaveActivity(activityId)
-        } else {
-            dao.saveActivity(SavedActivityEntity(activityId))
-        }
+        // Persist remotely first for signed-in users so a rejected write cannot
+        // leave the local UI claiming the item was saved.
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try {
-                if (currentlySaved) appwriteData.unsaveActivityForUser(session.currentUserId, activityId)
-                else appwriteData.saveActivityForUser(session.currentUserId, activityId)
-            } catch (_: Exception) {
-                // Keep local saved state available offline.
-            }
+            if (currentlySaved) appwriteData.unsaveActivityForUser(session.currentUserId, activityId)
+            else appwriteData.saveActivityForUser(session.currentUserId, activityId)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
-            try {
-                val bearer = "Bearer ${session.accessToken}"
-                if (currentlySaved) {
-                    supabaseApi!!.unsaveActivity(
-                        SupabaseConfig.supabaseAnonKey,
-                        bearer,
-                        "eq.${session.currentUserId}",
-                        "eq.$activityId"
-                    )
-                } else {
-                    supabaseApi!!.saveActivity(
-                        SupabaseConfig.supabaseAnonKey,
-                        bearer,
-                        SupabaseSavedActivityDto(session.currentUserId, activityId)
-                    )
-                }
-            } catch (_: Exception) {
+            val bearer = "Bearer ${session.accessToken}"
+            if (currentlySaved) {
+                supabaseApi!!.unsaveActivity(
+                    SupabaseConfig.supabaseAnonKey, bearer,
+                    "eq.${session.currentUserId}", "eq.$activityId"
+                )
+            } else {
+                supabaseApi!!.saveActivity(
+                    SupabaseConfig.supabaseAnonKey, bearer,
+                    SupabaseSavedActivityDto(session.currentUserId, activityId)
+                )
             }
         }
+        if (currentlySaved) dao.unsaveActivity(activityId)
+        else dao.saveActivity(SavedActivityEntity(activityId))
     }
 
-    suspend fun joinActivityInstant(activity: OutsyActivity, user: UserProfile) = withContext(Dispatchers.IO) {
-        if (activity.spotsLeft <= 0 || activity.isCancelled) return@withContext
+        suspend fun joinActivityInstant(activity: OutsyActivity, user: UserProfile) = withContext(Dispatchers.IO) {
+        require(!activity.isCancelled) { "This activity has been cancelled." }
+        require(activity.spotsLeft > 0) { "This activity is full." }
+        val existingMembers = dao.observeMembers().first()
+        if (existingMembers.any { it.activityId == activity.id && it.userId == user.id }) return@withContext
+        val session = prefs.sessionPrefs.first()
+        val member = ActivityMember(activity.id, user.id, user.name, user.username, user.avatarUrl, "member")
+        // Do not mutate the local roster until the authoritative write succeeds.
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            appwriteData.addParticipant(activity.id, member, activity.hostId)
+        } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+            supabaseApi!!.addMember(
+                SupabaseConfig.supabaseAnonKey,
+                "Bearer ${session.accessToken}",
+                SupabaseActivityMemberDto(activity.id, user.id, "member")
+            )
+        }
         dao.upsertMember(
             ActivityMemberEntity(
-                activityId = activity.id,
-                userId = user.id,
-                userName = user.name,
-                username = user.username,
-                avatarUrl = user.avatarUrl,
-                role = "member"
+                activityId = activity.id, userId = user.id, userName = user.name,
+                username = user.username, avatarUrl = user.avatarUrl, role = "member"
             )
         )
-        val session = prefs.sessionPrefs.first()
+        dao.upsertActivity(
+            activity.copy(currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants)).toEntity()
+        )
+        persistNotification(OutsyNotification(
+            id = "notif_${UUID.randomUUID().toString().take(8)}",
+            type = NotificationType.NEW_PARTICIPANT,
+            title = "Joined Activity",
+            message = "You joined ${activity.title} in ${activity.city}.",
+            activityId = activity.id, isRead = false, createdAtLabel = "Just now"
+        ), user.id)
         if (isAppwriteConfigured && !session.isDemoSession) {
             try {
-                appwriteData.addParticipant(
-                    activity.id,
-                    ActivityMember(activity.id, user.id, user.name, user.username, user.avatarUrl, "member"),
-                    activity.hostId
-                )
                 appwriteData.createNotification(
                     activity.hostId,
                     OutsyNotification(
@@ -524,191 +531,150 @@ class OutsyRepository(
                 )
             } catch (_: Exception) { }
         }
-        dao.upsertActivity(
-            activity.copy(currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants))
-                .toEntity()
-        )
-        persistNotification(OutsyNotification(
-                id = "notif_${UUID.randomUUID().toString().take(8)}",
-                type = NotificationType.NEW_PARTICIPANT,
-                title = "Joined Activity",
-                message = "You joined ${activity.title} in ${activity.city}.",
-                activityId = activity.id,
-                isRead = false,
-                createdAtLabel = "Just now"
-            ), user.id)
     }
 
-    suspend fun requestToJoin(activity: OutsyActivity, user: UserProfile, note: String) {
-        withContext(Dispatchers.IO) {
-            val req = JoinRequest(
-                id = "req_${UUID.randomUUID().toString().take(8)}",
-                activityId = activity.id,
-                activityTitle = activity.title,
-                requesterId = user.id,
-                requesterName = user.name,
-                requesterUsername = user.username,
-                requesterAvatarUrl = user.avatarUrl,
-                note = note.trim(),
-                status = JoinRequestStatus.PENDING
-            )
-            dao.upsertJoinRequest(req.toEntity())
-            persistNotification(
-                OutsyNotification(
-                    id = "notif_${UUID.randomUUID().toString().take(8)}",
-                    type = NotificationType.JOIN_REQUEST_RECEIVED,
-                    title = "Join Request Sent",
-                    message = "Your request to join ${activity.title} was sent to ${activity.hostName}.",
-                    activityId = activity.id,
-                    isRead = false,
-                    createdAtLabel = "Just now"
-                ),
-                user.id
-            )
-            val session = prefs.sessionPrefs.first()
-            if (isAppwriteConfigured && !session.isDemoSession) {
-                try {
-                    appwriteData.createJoinRequest(req, activity.hostId)
-                    appwriteData.createNotification(
-                        activity.hostId,
-                        OutsyNotification(
-                            id = "notif_" + UUID.randomUUID().toString().take(8),
-                            type = NotificationType.JOIN_REQUEST_RECEIVED,
-                            title = "New join request",
-                            message = user.name + " asked to join " + activity.title + ".",
-                            activityId = activity.id
-                        )
-                    )
-                } catch (_: Exception) {
-                    // Retain the request locally if the device is offline.
-                }
-            } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
-                try {
-                    supabaseApi!!.createJoinRequest(
-                        SupabaseConfig.supabaseAnonKey,
-                        "Bearer ${session.accessToken}",
-                        SupabaseJoinRequestDto(
-                            id = req.id,
-                            activityId = req.activityId,
-                            requesterId = req.requesterId,
-                            note = req.note
-                        )
-                    )
-                } catch (_: Exception) {
-                }
-            }
-        }
-    }
-
-    suspend fun leaveActivity(activity: OutsyActivity, userId: String) = withContext(Dispatchers.IO) {
-        dao.removeMember(activity.id, userId)
+        suspend fun requestToJoin(activity: OutsyActivity, user: UserProfile, note: String) = withContext(Dispatchers.IO) {
+        require(!activity.isCancelled) { "This activity has been cancelled." }
+        require(activity.spotsLeft > 0) { "This activity is full." }
         val session = prefs.sessionPrefs.first()
-        if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.removeParticipant(activity.id, userId) } catch (_: Exception) { }
-        }
-        dao.upsertActivity(
-            activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1))
-                .toEntity()
+        val req = JoinRequest(
+            id = "req_${UUID.randomUUID().toString().take(8)}",
+            activityId = activity.id, activityTitle = activity.title,
+            requesterId = user.id, requesterName = user.name,
+            requesterUsername = user.username, requesterAvatarUrl = user.avatarUrl,
+            note = note.trim(), status = JoinRequestStatus.PENDING
         )
-        if (!isAppwriteConfigured && isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            appwriteData.createJoinRequest(req, activity.hostId)
             try {
-                supabaseApi!!.removeMember(
-                    SupabaseConfig.supabaseAnonKey,
-                    "Bearer ${session.accessToken}",
-                    "eq.${activity.id}",
-                    "eq.$userId"
-                )
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    suspend fun resolveJoinRequest(
-        request: JoinRequest,
-        activity: OutsyActivity,
-        accept: Boolean
-    ) = withContext(Dispatchers.IO) {
-        val newStatus = if (accept) JoinRequestStatus.ACCEPTED else JoinRequestStatus.REJECTED
-        dao.upsertJoinRequest(request.copy(status = newStatus).toEntity())
-
-        if (accept) {
-            dao.upsertMember(
-                ActivityMemberEntity(
-                    activityId = activity.id,
-                    userId = request.requesterId,
-                    userName = request.requesterName,
-                    username = request.requesterUsername,
-                    avatarUrl = request.requesterAvatarUrl,
-                    role = "member"
-                )
-            )
-            if (isAppwriteConfigured) {
-                try {
-                    appwriteData.addParticipant(
-                        activity.id,
-                        ActivityMember(activity.id, request.requesterId, request.requesterName, request.requesterUsername, request.requesterAvatarUrl, "member"),
-                        activity.hostId
+                appwriteData.createNotification(
+                    activity.hostId,
+                    OutsyNotification(
+                        id = "notif_" + UUID.randomUUID().toString().take(8),
+                        type = NotificationType.JOIN_REQUEST_RECEIVED,
+                        title = "New join request",
+                        message = user.name + " asked to join " + activity.title + ".",
+                        activityId = activity.id
                     )
-                } catch (_: Exception) { }
-            }
-            dao.upsertActivity(
-                activity.copy(
-                    currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants)
-                ).toEntity()
-            )
-        }
-
-        persistNotification(OutsyNotification(
-                id = "notif_${UUID.randomUUID().toString().take(8)}",
-                type = if (accept) NotificationType.JOIN_REQUEST_ACCEPTED else NotificationType.JOIN_REQUEST_REJECTED,
-                title = if (accept) "Request Accepted" else "Request Declined",
-                message = if (accept) {
-                    "${request.requesterName} was added to ${activity.title}."
-                } else {
-                    "Join request from ${request.requesterName} for ${activity.title} was declined."
-                },
-                activityId = activity.id,
-                isRead = false,
-                createdAtLabel = "Just now"
-            ), request.requesterId)
-
-        val session = prefs.sessionPrefs.first()
-        if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.updateJoinRequest(request.id, newStatus) } catch (_: Exception) { }
+                )
+            } catch (_: Exception) { }
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
-            try {
-                val bearer = "Bearer ${session.accessToken}"
-                supabaseApi!!.updateJoinRequestStatus(
-                    SupabaseConfig.supabaseAnonKey,
-                    bearer,
-                    "eq.${request.id}",
-                    mapOf("status" to newStatus.name)
-                )
-                if (accept) {
-                    supabaseApi.addMember(
-                        SupabaseConfig.supabaseAnonKey,
-                        bearer,
-                        SupabaseActivityMemberDto(activity.id, request.requesterId, "member")
-                    )
-                }
-            } catch (_: Exception) {
-            }
+            supabaseApi!!.createJoinRequest(
+                SupabaseConfig.supabaseAnonKey,
+                "Bearer ${session.accessToken}",
+                SupabaseJoinRequestDto(req.id, req.activityId, req.requesterId, req.note)
+            )
         }
+        dao.upsertJoinRequest(req.toEntity())
+        persistNotification(
+            OutsyNotification(
+                id = "notif_${UUID.randomUUID().toString().take(8)}",
+                type = NotificationType.JOIN_REQUEST_RECEIVED,
+                title = "Join Request Sent",
+                message = "Your request to join ${activity.title} was sent to ${activity.hostName}.",
+                activityId = activity.id, isRead = false, createdAtLabel = "Just now"
+            ),
+            user.id
+        )
     }
 
-    suspend fun removeParticipant(activity: OutsyActivity, memberUserId: String) = withContext(Dispatchers.IO) {
-        if (memberUserId == activity.hostId) return@withContext
-        dao.removeMember(activity.id, memberUserId)
+        suspend fun leaveActivity(activity: OutsyActivity, userId: String) = withContext(Dispatchers.IO) {
+        require(userId != activity.hostId) { "The host cannot leave their own activity." }
+        val members = dao.observeMembers().first()
+        if (members.none { it.activityId == activity.id && it.userId == userId }) return@withContext
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.removeParticipant(activity.id, memberUserId) } catch (_: Exception) { }
+            appwriteData.removeParticipant(activity.id, userId)
+        } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+            supabaseApi!!.removeMember(
+                SupabaseConfig.supabaseAnonKey, "Bearer ${session.accessToken}",
+                "eq.${activity.id}", "eq.$userId"
+            )
         }
+        dao.removeMember(activity.id, userId)
         dao.upsertActivity(
             activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1)).toEntity()
         )
     }
 
-    suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
+        suspend fun resolveJoinRequest(
+        request: JoinRequest,
+        activity: OutsyActivity,
+        accept: Boolean
+    ) = withContext(Dispatchers.IO) {
+        val session = prefs.sessionPrefs.first()
+        val newStatus = if (accept) JoinRequestStatus.ACCEPTED else JoinRequestStatus.REJECTED
+        if (accept) {
+            require(!activity.isCancelled && activity.spotsLeft > 0) { "This activity has no remaining spots." }
+            val member = ActivityMember(
+                activity.id, request.requesterId, request.requesterName,
+                request.requesterUsername, request.requesterAvatarUrl, "member"
+            )
+            if (isAppwriteConfigured && !session.isDemoSession) {
+                appwriteData.addParticipant(activity.id, member, activity.hostId)
+                appwriteData.updateJoinRequest(request.id, newStatus)
+            } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+                val bearer = "Bearer ${session.accessToken}"
+                supabaseApi!!.addMember(
+                    SupabaseConfig.supabaseAnonKey, bearer,
+                    SupabaseActivityMemberDto(activity.id, request.requesterId, "member")
+                )
+                supabaseApi.updateJoinRequestStatus(
+                    SupabaseConfig.supabaseAnonKey, bearer, "eq.${request.id}",
+                    mapOf("status" to newStatus.name)
+                )
+            }
+            dao.upsertMember(
+                ActivityMemberEntity(
+                    activityId = activity.id, userId = request.requesterId,
+                    userName = request.requesterName, username = request.requesterUsername,
+                    avatarUrl = request.requesterAvatarUrl, role = "member"
+                )
+            )
+            dao.upsertActivity(
+                activity.copy(currentParticipants = (activity.currentParticipants + 1).coerceAtMost(activity.maxParticipants)).toEntity()
+            )
+        } else {
+            if (isAppwriteConfigured && !session.isDemoSession) {
+                appwriteData.updateJoinRequest(request.id, newStatus)
+            } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+                supabaseApi!!.updateJoinRequestStatus(
+                    SupabaseConfig.supabaseAnonKey, "Bearer ${session.accessToken}",
+                    "eq.${request.id}", mapOf("status" to newStatus.name)
+                )
+            }
+        }
+        dao.upsertJoinRequest(request.copy(status = newStatus).toEntity())
+        persistNotification(OutsyNotification(
+            id = "notif_${UUID.randomUUID().toString().take(8)}",
+            type = if (accept) NotificationType.JOIN_REQUEST_ACCEPTED else NotificationType.JOIN_REQUEST_REJECTED,
+            title = if (accept) "Request Accepted" else "Request Declined",
+            message = if (accept) "${request.requesterName} was added to ${activity.title}."
+                else "Join request from ${request.requesterName} for ${activity.title} was declined.",
+            activityId = activity.id, isRead = false, createdAtLabel = "Just now"
+        ), request.requesterId)
+    }
+
+        suspend fun removeParticipant(activity: OutsyActivity, memberUserId: String) = withContext(Dispatchers.IO) {
+        if (memberUserId == activity.hostId) return@withContext
+        val members = dao.observeMembers().first()
+        if (members.none { it.activityId == activity.id && it.userId == memberUserId }) return@withContext
+        val session = prefs.sessionPrefs.first()
+        if (isAppwriteConfigured && !session.isDemoSession) {
+            appwriteData.removeParticipant(activity.id, memberUserId)
+        } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
+            supabaseApi!!.removeMember(
+                SupabaseConfig.supabaseAnonKey, "Bearer ${session.accessToken}",
+                "eq.${activity.id}", "eq.$memberUserId"
+            )
+        }
+        dao.removeMember(activity.id, memberUserId)
+        dao.upsertActivity(
+            activity.copy(currentParticipants = (activity.currentParticipants - 1).coerceAtLeast(1)).toEntity()
+        )
+    }
+
+        suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
         dao.upsertProfile(profile.toEntity())
         prefs.setSelectedCity(profile.city)
         prefs.setShareLocation(profile.shareLocation)
