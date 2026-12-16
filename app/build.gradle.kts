@@ -145,3 +145,29 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// Resolve Robolectric's Android SDKs with the same repository and cache as the
+// rest of the build. Avoid separate network requests from each test worker.
+// Match DefaultSdkProvider in Robolectric 4.16.1 (API 35 tests and API 36 resources).
+val robolectricSdks by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val robolectricResources by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val stageTestSdks by tasks.registering(Sync::class) {
+    into(layout.buildDirectory.dir("robolectric-sdks"))
+    from(robolectricSdks)
+    from(robolectricResources)
+}
+dependencies {
+    robolectricResources("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
+    robolectricSdks("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(stageTestSdks)
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdks").get().asFile.absolutePath)
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+}
