@@ -83,7 +83,7 @@ data class OutsyUiState(
         get() = blockedUsers.map { it.userId }.toSet()
 
     val visibleActivities: List<OutsyActivity>
-        get() = activities.filter { it.hostId !in blockedUserIds }
+        get() = activities.filter { it.hostId !in blockedUserIds && it.isDemo == session.isDemoSession }
 
     val joinedActivityIds: Set<String>
         get() = members.filter { it.userId == currentUser.id }.map { it.activityId }.toSet()
@@ -105,8 +105,7 @@ data class OutsyUiState(
             val matchesCat = discoverFilter.category == null || act.category == discoverFilter.category
             val matchesGroup = discoverFilter.group == null || act.category.group == discoverFilter.group
             val matchesCity = discoverFilter.city == "All Cities" ||
-                act.city.contains(discoverFilter.city, ignoreCase = true) ||
-                act.venue.contains(discoverFilter.city, ignoreCase = true)
+                act.city.equals(discoverFilter.city, ignoreCase = true)
             val matchesDate = discoverFilter.dateFilter == "Any Date" ||
                 act.date.equals(discoverFilter.dateFilter, ignoreCase = true)
             val matchesBudget = discoverFilter.maxBudgetPkr == null ||
@@ -130,7 +129,7 @@ data class OutsyUiState(
 class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = OutsyRepository(application.applicationContext)
-    private val recommendationProvider: RecommendationProvider = RuleBasedRecommendationEngine()
+    private val recommendationProvider = RuleBasedRecommendationEngine()
     val demoRequested = mutableStateOf(false)
 
     private val _localState = MutableStateFlow(LocalUiHolders())
@@ -197,7 +196,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         // on the next cold start, while its Flow emission may arrive on a later dispatcher turn.
         val effectiveSession = local.sessionOverride ?: core.session
         val currentUser = core.profiles.firstOrNull { it.id == effectiveSession.currentUserId }
-            ?: DemoSeedData.demoCurrentUser.copy(city = effectiveSession.selectedCity)
+            ?: if (effectiveSession.isDemoSession) DemoSeedData.demoCurrentUser.copy(city = effectiveSession.selectedCity)
+            else UserProfile(id = effectiveSession.currentUserId, name = "", username = "", city = effectiveSession.selectedCity, bio = "")
 
         OutsyUiState(
             isLoading = local.isLoading,
@@ -243,7 +243,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            repository.ensureDemoDataSeeded()
+            if (repository.sessionPrefs.first().isDemoSession) repository.ensureDemoDataSeeded()
             if (repository.sessionPrefs.first().isLoggedIn) {
                 repository.syncFromSupabase()
                 _dayQuestState.value = repository.loadDayQuestState()
@@ -317,19 +317,12 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Provides the bundled demo experience immediately while local persistence
-     * catches up. Demo content is never written to the remote Appwrite backend.
-     */
+    /** Immediate, explicitly labelled demo shell while Room/DataStore finish initializing. */
     fun displayState(state: OutsyUiState): OutsyUiState {
-        if (!demoRequested.value || (state.session.isDemoSession && state.activities.any { it.isDemo })) return state
+        if (!demoRequested.value || state.session.isDemoSession && state.activities.any { it.isDemo }) return state
+        val query = state.imFreeQuery
         return state.copy(
-            session = state.session.copy(
-                isLoggedIn = true,
-                isDemoSession = true,
-                currentUserId = DemoSeedData.demoCurrentUser.id,
-                accessToken = ""
-            ),
+            session = state.session.copy(isLoggedIn = true, isDemoSession = true, currentUserId = DemoSeedData.demoCurrentUser.id, accessToken = ""),
             currentUser = DemoSeedData.demoCurrentUser,
             allProfiles = DemoSeedData.demoProfiles,
             activities = DemoSeedData.demoActivities,
@@ -338,7 +331,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             notifications = DemoSeedData.demoNotifications,
             savedActivityIds = emptySet(),
             blockedUsers = emptyList(),
-            recommendations = recommendationProvider.rank(state.imFreeQuery, DemoSeedData.demoActivities),
+            recommendations = recommendationProvider.rank(query, DemoSeedData.demoActivities),
             activeRecommendationIndex = 0
         )
     }
@@ -468,7 +461,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         demoRequested.value = false
         viewModelScope.launch {
             repository.logout()
-            _localState.update { it.copy(sessionOverride = null, statusMessage = "Signed out") }
+            _dayQuestState.value = DayQuestUserState()
+            _localState.update { LocalUiHolders(statusMessage = "Signed out") }
         }
     }
 
@@ -493,16 +487,20 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateImFreeQuery(transform: (ImFreeQuery) -> ImFreeQuery) {
-        _localState.update { it.copy(imFreeQuery = transform(it.imFreeQuery)) }
+        _localState.update { it.copy(imFreeQuery = transform(it.imFreeQuery), recommendations = emptyList(), activeRecommendationIndex = 0) }
     }
 
     fun generateRecommendations() {
         viewModelScope.launch {
             val query = _localState.value.imFreeQuery
-            val pool = uiState.value.visibleActivities
+            val snapshot = uiState.value
+            val pool = snapshot.visibleActivities.filter {
+                it.id !in snapshot.joinedActivityIds && it.hostId != snapshot.currentUser.id &&
+                    (it.isDemo || com.example.domain.recommendation.FreeTimePlans.fitsWindow(it, query.availableMinutes))
+            }
             val recs = recommendationProvider.recommend(query, pool)
             _localState.update {
-                it.copy(recommendations = recs, activeRecommendationIndex = 0)
+                if (it.imFreeQuery == query) it.copy(recommendations = recs, activeRecommendationIndex = 0) else it
             }
         }
     }
@@ -511,7 +509,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         _localState.update { state ->
             if (state.recommendations.isEmpty()) state
             else state.copy(
-                activeRecommendationIndex = (state.activeRecommendationIndex + 1) % state.recommendations.size
+                activeRecommendationIndex = if (state.recommendations.size == 1) 0 else
+                    (state.activeRecommendationIndex + kotlin.random.Random.nextInt(1, state.recommendations.size)) % state.recommendations.size
             )
         }
     }
@@ -584,10 +583,12 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             _localState.update { it.copy(isLoading = true) }
             val user = uiState.value.currentUser
             val existing = existingId?.let { id -> uiState.value.activities.firstOrNull { it.id == id } }
-            val uploadedImage = if (imageUri != null) {
-                repository.uploadImageIfRemote("activity-images", imageUri, user.id)
-            } else {
-                existing?.imageUrl
+            val uploadedImage = try {
+                if (imageUri != null) repository.uploadImageIfRemote("activity-images", imageUri, user.id)
+                else existing?.imageUrl
+            } catch (_: Exception) {
+                _localState.update { it.copy(isLoading = false, statusMessage = "Image upload failed. Please try again before publishing.") }
+                return@launch
             }
 
             val activity = OutsyActivity(
@@ -612,7 +613,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 isOutdoor = isOutdoor,
                 isSoloFriendly = maxParticipants <= 2,
                 imageUrl = uploadedImage,
-                isDemo = uiState.value.session.isDemoSession || !repository.isSupabaseConfigured,
+                isDemo = uiState.value.session.isDemoSession,
                 isCancelled = existing?.isCancelled ?: false
             )
             val result = repository.saveOrUpdateActivity(activity, isEdit = existing != null)
@@ -676,10 +677,12 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val current = uiState.value.currentUser
-            val avatarUrl = if (newAvatarUri != null) {
-                repository.uploadImageIfRemote("avatars", newAvatarUri, current.id)
-            } else {
-                current.avatarUrl
+            val avatarUrl = try {
+                if (newAvatarUri != null) repository.uploadImageIfRemote("avatars", newAvatarUri, current.id)
+                else current.avatarUrl
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Profile image could not be uploaded. Try again.") }
+                return@launch
             }
             val updated = current.copy(
                 name = name.trim().ifBlank { current.name },
@@ -779,11 +782,12 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 viewModelScope.launch {
                     val cityName = resolveCityName(context, location.latitude, location.longitude)
                     if (!cityName.isNullOrBlank()) {
-                        setCity(cityName)
+                        updateImFreeQuery { it.copy(city = cityName) }
+                        generateRecommendations()
                         updateDiscoverFilter { it.copy(city = cityName) }
                     } else {
                         _localState.update {
-                            it.copy(statusMessage = "Detected coordinates — pick your nearest city from the list.")
+                            it.copy(statusMessage = "City unavailable. Enter your city manually.")
                         }
                     }
                 }
@@ -807,14 +811,14 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 var result: String? = null
                 val latch = java.util.concurrent.CountDownLatch(1)
                 geocoder.getFromLocation(lat, lon, 1) { addresses ->
-                    result = addresses.firstOrNull()?.takeIf { it.countryCode.equals("PK", ignoreCase = true) }?.let { it.locality ?: it.adminArea }
+                    result = addresses.firstOrNull()?.locality
                     latch.countDown()
                 }
                 latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
                 result
             } else {
                 val addresses = geocoder.getFromLocation(lat, lon, 1)
-                addresses?.firstOrNull()?.takeIf { it.countryCode.equals("PK", ignoreCase = true) }?.let { it.locality ?: it.adminArea }
+                addresses?.firstOrNull()?.locality
             }
         } catch (_: Exception) {
             null
