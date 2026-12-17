@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -115,13 +116,13 @@ fun ActivityCoverImage(
     contentDescription: String,
     modifier: Modifier = Modifier
 ) {
-    val fallback = drawableForCategory(category)
+    val categoryPainter = rememberVectorPainter(image = activityCategoryIcon(category))
     if (!imageUrl.isNullOrBlank()) {
         AsyncImage(
             model = imageUrl,
             contentDescription = contentDescription,
-            placeholder = painterResource(fallback),
-            error = painterResource(fallback),
+            placeholder = categoryPainter,
+            error = categoryPainter,
             contentScale = ContentScale.Crop,
             modifier = modifier
         )
