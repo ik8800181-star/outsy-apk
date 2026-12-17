@@ -82,9 +82,8 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover_search_input").performTextInput("Cricket")
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 30_000) {
-            composeRule.onAllNodesWithText("Evening Tape-Ball Cricket at Model Town Park").fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.onNodeWithTag("discover_list")
+            .performScrollToNode(hasText("Evening Tape-Ball Cricket at Model Town Park"))
         composeRule.onNodeWithText("Evening Tape-Ball Cricket at Model Town Park").assertIsDisplayed()
 
         // Step 4: Navigate to Create tab and verify form renders
