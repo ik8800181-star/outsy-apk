@@ -45,6 +45,11 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
 
         if (!com.example.domain.search.PlaceSearch.matches(activity.city, activity.venue, query.city)) return false
 
+        // Selecting an interest is an explicit user constraint in I Am Free.
+        // Previously it only increased the ranking score, so a cricket search
+        // could still show unrelated activities first and hide the cricket event.
+        if (query.selectedInterests.isNotEmpty() && !matchesSelectedInterest(activity, query.selectedInterests)) return false
+
         when (query.environmentType) {
             EnvironmentType.INDOOR -> if (activity.isOutdoor) return false
             EnvironmentType.OUTDOOR -> if (!activity.isOutdoor) return false
@@ -63,6 +68,28 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
 
         return true
     }
+
+    private fun matchesSelectedInterest(activity: OutsyActivity, interests: Set<String>): Boolean {
+        val searchable = listOf(
+            activity.category.displayName,
+            activity.category.name,
+            activity.category.group.label,
+            activity.title,
+            activity.description,
+            activity.venue
+        ).joinToString(" ").lowercase()
+        return interests.any { interest ->
+            val wanted = interest.trim().lowercase()
+            wanted.isNotEmpty() && (
+                searchable.contains(wanted) ||
+                    (wanted == "cricket" && searchable.containsAny("tape ball", "batting", "bowling", "wicket")) ||
+                    (wanted == "badminton" && searchable.containsAny("shuttle", "racket")) ||
+                    (wanted == "football" && searchable.containsAny("soccer", "futsal"))
+            )
+        }
+    }
+
+    private fun String.containsAny(vararg values: String): Boolean = values.any(::contains)
 
     private fun score(activity: OutsyActivity, query: ImFreeQuery): ActivityRecommendation {
         var score = 0
