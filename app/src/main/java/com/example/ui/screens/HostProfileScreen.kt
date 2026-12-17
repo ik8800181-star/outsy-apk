@@ -56,19 +56,19 @@ fun HostProfileScreen(
     onBlockUser: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val profile = state.allProfiles.firstOrNull { it.id == userId }
-        ?: state.activities.firstOrNull { it.hostId == userId }?.let { act ->
+    val profile = state.allProfiles.firstOrNull { it.id == userId && it.profilePublic && it.id !in state.blockedUserIds }
+        ?: state.visibleActivities.firstOrNull { it.hostId == userId }?.let { act ->
             UserProfile(
                 id = act.hostId,
                 name = act.hostName,
                 username = act.hostUsername,
                 city = act.city,
-                bio = "Active community organizer on Outsy.",
+                bio = "",
                 avatarUrl = act.hostAvatarUrl
             )
         }
 
-    val hostedActivities = state.activities.filter { it.hostId == userId && !it.isCancelled }
+    val hostedActivities = state.visibleActivities.filter { it.hostId == userId && !it.isCancelled }
     var showReportDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -83,7 +83,7 @@ fun HostProfileScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
-                Text("Community Profile", style = MaterialTheme.typography.headlineSmall)
+                Text("Host profile", style = MaterialTheme.typography.headlineSmall)
             }
         }
 
@@ -175,11 +175,12 @@ fun HostProfileScreen(
 
         item {
             Text(
-                text = "Hosted Activities (${hostedActivities.size})",
+                text = "Hosted activities (${hostedActivities.size})",
                 style = MaterialTheme.typography.titleLarge
             )
         }
 
+        if (hostedActivities.isEmpty()) item { Text("No available listings from this host.") }
         items(hostedActivities, key = { it.id }) { activity ->
             OutsyActivityCard(
                 activity = activity,

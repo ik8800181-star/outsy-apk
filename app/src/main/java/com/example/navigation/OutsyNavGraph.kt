@@ -205,6 +205,7 @@ fun OutsyApp(
                     onSelectCategory = viewModel::selectDiscoverCategory,
                     onSelectGroup = viewModel::selectDiscoverGroup,
                     onResetFilter = viewModel::resetDiscoverFilter,
+                    onRefresh = viewModel::refreshListings,
                     onDetectLocation = viewModel::detectCityFromLocation,
                     onOpenActivity = { id -> navController.navigate(OutsyRoutes.activityDetail(id)) },
                     onToggleSave = viewModel::toggleSaveActivity,
@@ -219,7 +220,7 @@ fun OutsyApp(
                     onGenerateRecommendations = viewModel::generateRecommendations,
                     onNextRecommendation = viewModel::nextRecommendation,
                     onTryActivity = { id ->
-                        val existing = state.activities.firstOrNull { it.id == id }
+                        val existing = state.visibleActivities.firstOrNull { it.id == id }
                         if (existing != null) {
                             navController.navigate(OutsyRoutes.activityDetail(id))
                         } else {
@@ -303,7 +304,7 @@ fun OutsyApp(
                 arguments = listOf(navArgument("activityId") { type = NavType.StringType })
             ) { entry ->
                 val activityId = entry.arguments?.getString("activityId") ?: ""
-                val activity = state.activities.firstOrNull { it.id == activityId }
+                val activity = state.visibleActivities.firstOrNull { it.id == activityId }
                 ActivityDetailScreen(
                     activity = activity,
                     state = state,
@@ -329,7 +330,7 @@ fun OutsyApp(
                 arguments = listOf(navArgument("activityId") { type = NavType.StringType })
             ) { entry ->
                 val activityId = entry.arguments?.getString("activityId") ?: ""
-                val activity = state.activities.firstOrNull { it.id == activityId }
+                val activity = state.visibleActivities.firstOrNull { it.id == activityId }
                 ManageActivityScreen(
                     activity = activity,
                     state = state,
@@ -346,7 +347,11 @@ fun OutsyApp(
                 arguments = listOf(navArgument("activityId") { type = NavType.StringType })
             ) { entry ->
                 val activityId = entry.arguments?.getString("activityId") ?: ""
-                val activity = state.activities.firstOrNull { it.id == activityId }
+                val activity = state.visibleActivities.firstOrNull { it.id == activityId }
+                if (activity == null || activity.hostId != state.currentUser.id) {
+                    androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) { Text("Activity unavailable · Go back") }
+                    return@composable
+                }
                 CreateActivityScreen(
                     defaultCity = state.currentUser.city,
                     publishing = state.isLoading,

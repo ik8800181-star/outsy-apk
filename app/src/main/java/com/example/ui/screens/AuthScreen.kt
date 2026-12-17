@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -76,7 +78,7 @@ fun AuthScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var name by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
-    var city by remember { mutableStateOf("Lahore") }
+    var city by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -85,69 +87,28 @@ fun AuthScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .widthIn(max = 520.dp).fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
-                .widthIn(max = 520.dp)
                 .align(Alignment.TopCenter),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .clip(RoundedCornerShape(26.dp))
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.img_hero_outsy),
-                    contentDescription = "People meeting through Outsy activities",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    OutsyNavyDeep.copy(alpha = 0.2f),
-                                    OutsyNavyDeep.copy(alpha = 0.88f)
-                                )
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = OutsyLime
-                    ) {
-                        Text(
-                            text = "OUTSY",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = OutsyNavyDeep,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = OutsyNavy) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Outsy", Modifier.weight(1f), color = OutsyLime,
+                            style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                        listOf(R.drawable.activity_badminton, R.drawable.activity_cricket, R.drawable.activity_photography)
+                            .forEach { Image(painterResource(it), null, Modifier.size(34.dp)) }
                     }
-                    Text(
-                        text = "Make your free time count.",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Real-world activities, smart free-time plans, and people near you.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.85f)
-                    )
+                    Text("Make your free time count", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text("Find a game, host a meetup or pick a quick activity for yourself.",
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.84f))
                 }
             }
 
@@ -165,18 +126,20 @@ fun AuthScreen(
                             selected = selectedTab == 0,
                             onClick = {
                                 selectedTab = 0
+                                showPassword = false
                                 onClearError()
                             },
-                            text = { Text("Sign In") },
+                            text = { Text("Sign in") },
                             modifier = Modifier.testTag("auth_tab_signin")
                         )
                         Tab(
                             selected = selectedTab == 1,
                             onClick = {
                                 selectedTab = 1
+                                showPassword = false
                                 onClearError()
                             },
-                            text = { Text("Create Account") },
+                            text = { Text("Create account") },
                             modifier = Modifier.testTag("auth_tab_register")
                         )
                     }
@@ -185,21 +148,21 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text("Full Name") },
+                            label = { Text("Full name") },
                             leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("register_name_input")
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
                                 value = username,
                                 onValueChange = { username = it },
                                 label = { Text("Username") },
                                 singleLine = true,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .fillMaxWidth()
                                     .testTag("register_username_input")
                             )
                             OutlinedTextField(
@@ -209,7 +172,7 @@ fun AuthScreen(
                                 leadingIcon = { Icon(Icons.Filled.LocationCity, contentDescription = null) },
                                 singleLine = true,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .fillMaxWidth()
                                     .testTag("register_city_input")
                             )
                         }
@@ -230,13 +193,14 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = { Text(if (selectedTab == 1) "Password · 8+ characters" else "Password") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
                                 Icon(
                                     imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = "Toggle password visibility"
+                                    contentDescription = if (showPassword) "Hide password" else "Show password"
                                 )
                             }
                         },
@@ -255,7 +219,7 @@ fun AuthScreen(
                             Text(
                                 text = authError,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OutsyCoral,
+                                color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -266,7 +230,7 @@ fun AuthScreen(
                             if (selectedTab == 0) onSignIn(email, password)
                             else onRegister(name, username, city, email, password)
                         },
-                        enabled = !isLoading,
+                        enabled = !isLoading && isSupabaseConfigured,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = OutsyNavy,
@@ -285,7 +249,7 @@ fun AuthScreen(
                             )
                         } else {
                             Text(
-                                text = if (selectedTab == 0) "Sign In" else "Create Account",
+                                text = if (selectedTab == 0) "Sign in" else "Create account",
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -302,7 +266,7 @@ fun AuthScreen(
                     ) {
                         Text(
                             text = if (isSupabaseConfigured) {
-                                "Explore Demo Mode"
+                                "Try with sample activities"
                             } else {
                                 "Continue in Demo Mode (Sample Data)"
                             },
@@ -312,9 +276,9 @@ fun AuthScreen(
 
                     Text(
                         text = if (isSupabaseConfigured) {
-                            "Connected to Appwrite Authentication."
+                            "Sign in to share events with other accounts. Demo activities stay on this phone."
                         } else {
-                            "Appwrite connection not detected — Demo Mode gives you full offline access with clearly labeled sample activities."
+                            "Online sign-in is unavailable in this build. You can explore sample activities offline."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

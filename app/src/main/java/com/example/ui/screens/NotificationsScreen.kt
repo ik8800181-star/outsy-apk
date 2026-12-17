@@ -66,7 +66,7 @@ fun NotificationsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
@@ -89,7 +89,7 @@ fun NotificationsScreen(
                 )
             }
         } else {
-            items(state.notifications, key = { it.id }) { notif ->
+            items(state.notifications.sortedWith(compareBy<com.example.domain.model.OutsyNotification> { it.isRead }.thenByDescending { it.createdAtEpochMs }), key = { it.id }) { notif ->
                 val icon = when (notif.type) {
                     NotificationType.JOIN_REQUEST_RECEIVED,
                     NotificationType.NEW_PARTICIPANT -> Icons.Filled.PersonAdd
@@ -112,7 +112,7 @@ fun NotificationsScreen(
                         .fillMaxWidth()
                         .clickable {
                             onMarkRead(notif.id)
-                            notif.activityId?.let(onOpenActivity)
+                            notif.activityId?.takeIf { id -> state.visibleActivities.any { it.id == id } }?.let(onOpenActivity)
                         },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
@@ -149,9 +149,9 @@ fun NotificationsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(notif.title, style = MaterialTheme.typography.titleSmall)
+                                Text(notif.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = notif.createdAtLabel,
+                                    text = if (notif.isRead) notif.createdAtLabel else "Unread · ${notif.createdAtLabel}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

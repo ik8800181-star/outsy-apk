@@ -174,20 +174,10 @@ fun UserAvatar(
             .border(1.5.dp, OutsyLime, CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        Text(initials, style = MaterialTheme.typography.labelLarge, color = OutsyLime, fontWeight = FontWeight.Bold)
         if (!avatarUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = avatarUrl,
-                contentDescription = "$name profile picture",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.labelLarge,
-                color = OutsyLime,
-                fontWeight = FontWeight.Bold
-            )
+            AsyncImage(model = avatarUrl, contentDescription = "$name profile picture",
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -215,12 +205,12 @@ fun DemoModeBanner(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Demo Mode • Sample Community Data",
+                    text = "Demo · Sample activities",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Text(
-                    text = "Activities labeled DEMO are local samples. Add Supabase keys in Secrets to sync live meetups.",
+                    text = "Only visible on this phone. Sign in to publish to other accounts.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                 )
@@ -298,14 +288,14 @@ fun OutsyActivityCard(
             .clickable(onClick = onCardClick),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(172.dp)
+                    .height(152.dp)
             ) {
                 ActivityCoverImage(
                     imageUrl = activity.imageUrl,
@@ -492,6 +482,7 @@ fun OutsyActivityCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -501,7 +492,7 @@ fun OutsyActivityCard(
                             size = 28.dp
                         )
                         Text(
-                            text = "Host: ${activity.hostName}",
+                            text = activity.hostName, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -514,14 +505,14 @@ fun OutsyActivityCard(
                         Icon(
                             imageVector = Icons.Filled.People,
                             contentDescription = null,
-                            tint = if (activity.spotsLeft > 0) OutsyEmerald else OutsyCoral,
+                            tint = if (activity.spotsLeft > 0 && !activity.isCancelled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = if (activity.spotsLeft > 0) "${activity.spotsLeft} spots left" else "Full",
+                            text = when { activity.isCancelled -> "Cancelled"; activity.spotsLeft == 0 -> "Full"; activity.spotsLeft == 1 -> "1 spot left"; else -> "${activity.spotsLeft} spots left" },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (activity.spotsLeft > 0) OutsyEmerald else OutsyCoral
+                            color = if (activity.spotsLeft > 0 && !activity.isCancelled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -544,7 +535,7 @@ fun CompactActivityCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     ) {
         Column {
@@ -571,13 +562,13 @@ fun CompactActivityCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.45f))
                 ) {
                     Icon(
                         imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        contentDescription = "Save",
+                        contentDescription = if (isSaved) "Remove bookmark" else "Save activity",
                         tint = if (isSaved) OutsyLime else Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -615,7 +606,7 @@ fun CompactActivityCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${activity.date} • ${activity.city}",
+                    text = "${activity.date} · ${activity.time} · ${activity.city}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -639,66 +630,20 @@ fun ImFreeHeroCard(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(OutsyNavyDeep, OutsyNavy, OutsyNavyLight)
-                    )
-                )
-                .padding(20.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = OutsyLime
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = OutsyNavyDeep,
-                            modifier = Modifier
-                                .padding(6.dp)
-                                .size(18.dp)
-                        )
-                    }
-                    Text(
-                        text = "SMART PLANNER",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = OutsyLime,
-                        fontWeight = FontWeight.Bold
-                    )
+        Column(Modifier.fillMaxWidth().background(OutsyNavy).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("I’m free", color = OutsyLime, style = MaterialTheme.typography.labelLarge)
+                    Text("What fits your break?", color = Color.White, style = MaterialTheme.typography.headlineMedium)
                 }
-                Text(
-                    text = "Got free time right now?",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White
-                )
-                Text(
-                    text = "Tell Outsy your time, budget, and mood — get tailored real-world activities in seconds.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.82f)
-                )
-                Button(
-                    onClick = onClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OutsyLime,
-                        contentColor = OutsyNavyDeep
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.padding(top = 4.dp)
-                ) {
-                    Text(
-                        text = "I'm Free — Find Something",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Image(painterResource(R.drawable.activity_city_exploration), null, Modifier.size(64.dp))
+            }
+            Text("Get a 5-minute idea or find a group activity that fits your schedule.",
+                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.90f))
+            Surface(color = OutsyLime, shape = RoundedCornerShape(14.dp)) {
+                Text("Choose my time", Modifier.padding(horizontal = 18.dp, vertical = 13.dp),
+                    color = OutsyNavyDeep, fontWeight = FontWeight.Bold)
             }
         }
     }

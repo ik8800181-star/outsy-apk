@@ -77,6 +77,7 @@ fun DiscoverScreen(
     onSelectCategory: (ActivityCategory?) -> Unit,
     onSelectGroup: (ActivityGroup?) -> Unit,
     onResetFilter: () -> Unit,
+    onRefresh: () -> Unit,
     onDetectLocation: () -> Unit,
     onOpenActivity: (String) -> Unit,
     onToggleSave: (String) -> Unit,
@@ -256,13 +257,18 @@ fun DiscoverScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${filtered.size} activities found",
+                        text = if (filtered.size == 1) "1 activity" else "${filtered.size} activities", modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (!state.session.isDemoSession) {
+                        TextButton(onClick = onRefresh, enabled = !state.isLoading) {
+                            Text(if (state.isLoading) "Loading…" else "Refresh")
+                        }
+                    }
                     if (filter != DiscoverFilter()) {
                         TextButton(onClick = onResetFilter) {
-                            Text("Reset filters")
+                            Text("Reset")
                         }
                     }
                 }

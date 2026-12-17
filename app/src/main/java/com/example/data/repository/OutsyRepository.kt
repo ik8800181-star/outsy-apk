@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.example.data.local.ActivityMemberEntity
 import com.example.data.local.BlockedUserEntity
 import com.example.data.local.DemoSeedData
@@ -176,6 +177,17 @@ class OutsyRepository(
         db.clearAllTables()
         prefs.resetDemoSeeded()
     }
+    suspend fun refreshListings() = withContext(Dispatchers.IO) {
+        val session = prefs.sessionPrefs.first()
+        check(isAppwriteConfigured && session.isLoggedIn && !session.isDemoSession)
+        val activities = appwriteData.listActivities()
+        val active = prefs.sessionPrefs.first()
+        check(active.isLoggedIn && !active.isDemoSession && active.currentUserId == session.currentUserId)
+        db.withTransaction {
+            dao.insertActivities(activities.map { it.toEntity() })
+        }
+    }
+
     suspend fun syncFromSupabase() = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
@@ -189,29 +201,32 @@ class OutsyRepository(
                 val blockedUsers = appwriteData.listBlockedUsers(session.currentUserId)
                 val saved = appwriteData.listSavedActivityIds(session.currentUserId)
 
-                dao.clearDemoProfiles()
-                if (publicProfiles.isNotEmpty()) dao.insertProfiles(publicProfiles.map { it.toEntity() })
-                dao.clearDemoActivities()
-                if (remoteActivities.isNotEmpty()) dao.insertActivities(remoteActivities.map { it.toEntity() })
-                dao.clearJoinRequests()
-                if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
-                dao.clearMembers()
-                if (remoteMembers.isNotEmpty()) {
-                    dao.insertMembers(remoteMembers.map { it.toEntity() })
-                    val counts = remoteMembers.groupingBy { it.activityId }.eachCount()
-                    remoteActivities.forEach { activity ->
-                        val count = counts[activity.id] ?: 0
-                        dao.upsertActivity(activity.copy(currentParticipants = count.coerceAtLeast(1)).toEntity())
+                if (prefs.sessionPrefs.first().currentUserId != session.currentUserId) return@withContext
+                db.withTransaction {
+                    dao.clearDemoProfiles()
+                    dao.insertProfiles(publicProfiles.filterNot { it.id == session.currentUserId }.map { it.toEntity() })
+                    dao.clearDemoActivities()
+                    if (remoteActivities.isNotEmpty()) dao.insertActivities(remoteActivities.map { it.toEntity() })
+                    dao.clearJoinRequests()
+                    if (remoteRequests.isNotEmpty()) dao.insertJoinRequests(remoteRequests.map { it.toEntity() })
+                    dao.clearMembers()
+                    if (remoteMembers.isNotEmpty()) {
+                        dao.insertMembers(remoteMembers.map { it.toEntity() })
+                        val counts = remoteMembers.groupingBy { it.activityId }.eachCount()
+                        remoteActivities.forEach { activity ->
+                            val count = maxOf(counts[activity.id] ?: 0, activity.currentParticipants)
+                            dao.upsertActivity(activity.copy(currentParticipants = count.coerceAtLeast(1)).toEntity())
+                        }
                     }
+                    dao.clearNotifications()
+                    if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
+                    dao.clearBlockedUsers()
+                    blockedUsers.forEach { (blockedId, blockedName) ->
+                        dao.blockUser(BlockedUserEntity(userId = blockedId, userName = blockedName))
+                    }
+                    dao.clearSavedActivities()
+                    saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
                 }
-                dao.clearNotifications()
-                if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
-                dao.clearBlockedUsers()
-                blockedUsers.forEach { (blockedId, blockedName) ->
-                    dao.blockUser(BlockedUserEntity(userId = blockedId, userName = blockedName))
-                }
-                dao.clearSavedActivities()
-                saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
             } catch (_: Exception) {
                 // Keep the Room cache available when Appwrite is temporarily unreachable.
             }
@@ -696,16 +711,12 @@ class OutsyRepository(
         )
     }
 
-        suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
-        dao.upsertProfile(profile.toEntity())
-        prefs.setSelectedCity(profile.city)
-        prefs.setShareLocation(profile.shareLocation)
+    suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
+        check(session.currentUserId == profile.id)
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try {
-                appwriteAuth.saveProfile(profile)
-                appwriteData.publishPublicProfile(profile)
-            } catch (_: Exception) { /* Keep the Room profile available offline. */ }
+            appwriteAuth.saveProfile(profile)
+            appwriteData.publishPublicProfile(profile)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.upsertProfile(
@@ -726,6 +737,9 @@ class OutsyRepository(
             } catch (_: Exception) {
             }
         }
+        dao.upsertProfile(profile.toEntity())
+        prefs.setSelectedCity(profile.city)
+        prefs.setShareLocation(profile.shareLocation)
     }
 
     private suspend fun persistNotification(notification: OutsyNotification, recipientId: String) {

@@ -138,7 +138,7 @@ fun FreeTimeCoachContent(state: OutsyUiState, quick: Boolean = false) {
         }
     }
     if (result == null) {
-        Text("Finding a suggestion…")
+        LinearProgressIndicator(Modifier.fillMaxWidth())
         return
     }
     if (progress == null) Text("Progress unavailable. You can still explore ideas.", color = MaterialTheme.colorScheme.error)
@@ -156,7 +156,7 @@ fun FreeTimeCoachContent(state: OutsyUiState, quick: Boolean = false) {
             Text("No new ideas fit. Choose more time or change your focus.")
         } else {
             val match = FreeTimeCoach.interestFor(first, request)
-            val reason = if (match != null) "Based on $match" else "${request.energy.label} energy"
+            val reason = if (match != null) "${first.focus.label} interest" else "${request.energy.label} energy"
             Text("$reason · ${plan.sumOf { it.minutes }} of ${request.minutes} min · Free",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             plan.forEach { task ->
@@ -197,10 +197,16 @@ private fun CoachTaskCard(task: CoachTask, completed: Boolean, busy: Boolean, on
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val picture = when (task.focus) {
-                    CoachFocus.MOVE -> if (task.id == "pushups") R.drawable.activity_gym else R.drawable.activity_running
-                    CoachFocus.LEARN -> R.drawable.activity_book_clubs
-                    CoachFocus.CONNECT -> R.drawable.activity_group_hangouts
-                    CoachFocus.RESET -> R.drawable.activity_yoga
+                    CoachFocus.MOVE -> when (task.id) {
+                        "pushups" -> R.drawable.activity_gym
+                        "mobility" -> R.drawable.activity_yoga
+                        "sports" -> R.drawable.activity_cricket
+                        "walk-long" -> R.drawable.activity_city_exploration
+                        else -> R.drawable.activity_running
+                    }
+                    CoachFocus.LEARN -> if (task.id == "code") R.drawable.activity_coding_meetups else R.drawable.activity_book_clubs
+                    CoachFocus.CONNECT -> if (task.id == "plan-match") R.drawable.activity_badminton else R.drawable.activity_group_hangouts
+                    CoachFocus.RESET -> if (task.id == "music") R.drawable.activity_music else R.drawable.activity_yoga
                     CoachFocus.CREATE -> if (task.id == "photo") R.drawable.activity_photography else R.drawable.activity_sketching
                     else -> R.drawable.activity_workshops
                 }

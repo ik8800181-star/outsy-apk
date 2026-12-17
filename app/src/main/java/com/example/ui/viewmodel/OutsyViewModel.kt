@@ -413,7 +413,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.signIn(email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
-                    useProfileCity()
+                        useProfileCity()
                     refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
@@ -476,13 +476,28 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectDiscoverCategory(category: ActivityCategory?) {
         _localState.update {
-            it.copy(discoverFilter = it.discoverFilter.copy(category = category, group = null))
+            it.copy(discoverFilter = it.discoverFilter.copy(category = category, group = if (category == null) it.discoverFilter.group else category.group))
         }
     }
 
     fun selectDiscoverGroup(group: ActivityGroup?) {
         _localState.update {
             it.copy(discoverFilter = it.discoverFilter.copy(group = group, category = null))
+        }
+    }
+
+    fun refreshListings() {
+        if (_localState.value.isLoading || uiState.value.session.isDemoSession) return
+        viewModelScope.launch {
+            _localState.update { it.copy(isLoading = true) }
+            try {
+                repository.refreshListings()
+                _localState.update { it.copy(statusMessage = "Listings refreshed") }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Could not refresh. Showing saved results.") }
+            } finally {
+                _localState.update { it.copy(isLoading = false) }
+            }
         }
     }
 

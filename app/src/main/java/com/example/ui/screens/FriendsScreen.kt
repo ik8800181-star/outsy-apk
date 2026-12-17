@@ -113,7 +113,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
             val messages = data?.messages.orEmpty()
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true,
                 verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-                if (messages.isEmpty()) item { Text("Ask when they’re free for a game.") }
+                if (messages.isEmpty()) item { Text("No messages yet. Ask when they’re free for a game.") }
                 items(messages.asReversed()) { note ->
                     val mine = note.author == me
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -127,7 +127,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(draft, { if (it.length <= 500) draft = it }, Modifier.weight(1f).testTag("message"),
-                    label = { Text("Message") }, maxLines = 3, enabled = !busy)
+                    label = { Text("Message") }, supportingText = { Text("${draft.length}/500") }, maxLines = 3, enabled = !busy)
                 Button(enabled = !busy && draft.isNotBlank(), onClick = { load("send", friend.id, draft.trim()) }) {
                     Text("Send")
                 }
@@ -140,7 +140,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Local demo · Switch perspective", style = MaterialTheme.typography.titleSmall)
-                        Text("Only sample accounts on this phone. No messages are delivered online.",
+                        Text("Try both sides of a conversation on this phone.",
                             style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             DemoSeedData.demoProfiles.filter { it.id !in state.blockedUserIds }.forEach { person ->
@@ -176,6 +176,9 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
                 items(events, key = { "event-" + it.id }) { event ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(com.example.ui.components.drawableForCategory(event.category)),
+                                event.category.displayName, Modifier.size(48.dp))
                             Text(event.hostName + if (demo) " · Sample event" else " · Hosted", style = MaterialTheme.typography.labelLarge)
                             Text(event.title, style = MaterialTheme.typography.titleMedium)
                             Text("${event.date} · ${event.time} · ${event.city}")

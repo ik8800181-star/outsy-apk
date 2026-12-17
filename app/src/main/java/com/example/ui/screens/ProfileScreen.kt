@@ -122,7 +122,7 @@ fun ProfileScreen(
         0 -> state.joinedActivities
         1 -> state.hostedActivities
         2 -> state.savedActivities
-        else -> (state.joinedActivities + state.hostedActivities).distinctBy { it.id }
+        else -> (state.joinedActivities + state.hostedActivities).distinctBy { it.id }.filter { it.isCancelled || com.example.domain.recommendation.FreeTimePlans.past(it) }
     }
 
     LazyColumn(
@@ -169,7 +169,7 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Tap avatar to change photo",
+                                text = "Tap photo to change it",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -256,7 +256,7 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Filled.LocationOn, contentDescription = null)
-                            Text("Share City Location", style = MaterialTheme.typography.titleSmall)
+                            Text("Share location preference", style = MaterialTheme.typography.titleSmall)
                         }
                         Switch(
                             checked = state.session.shareLocationEnabled,
@@ -335,7 +335,7 @@ fun ProfileScreen(
                     ) {
                         Icon(Icons.Filled.Logout, contentDescription = null, tint = OutsyCoral)
                         Spacer(Modifier.size(8.dp))
-                        Text("Log Out", color = OutsyCoral, fontWeight = FontWeight.Bold)
+                        Text("Sign out", color = OutsyCoral, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -343,7 +343,7 @@ fun ProfileScreen(
 
         // Activities Tabs
         item {
-            TabRow(selectedTabIndex = selectedTab) {
+            androidx.compose.material3.ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Joined") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Hosted") })
                 Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Saved") })
@@ -355,8 +355,8 @@ fun ProfileScreen(
             item {
                 EmptyStateCard(
                     icon = Icons.Filled.Bookmark,
-                    title = "Nothing here yet",
-                    subtitle = "Join, save, or host an activity to build your Outsy timeline."
+                    title = listOf("No activities joined", "No activities hosted", "No bookmarks yet", "No past activities")[selectedTab],
+                    subtitle = listOf("Find a meetup in Discover.", "Choose Create to organise your first activity.", "Tap the bookmark on an activity to keep it here.", "Finished and cancelled events appear here.")[selectedTab]
                 )
             }
         } else {
@@ -377,7 +377,7 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Filled.ManageAccounts, contentDescription = null)
                             Spacer(Modifier.size(6.dp))
-                            Text("Manage Hosted Activity")
+                            Text("Manage activity")
                         }
                     }
                 }
@@ -444,7 +444,7 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            DemoSeedData.availableInterests.forEach { interest ->
+                            com.example.domain.model.ActivityCategory.entries.map { it.displayName }.forEach { interest ->
                                 val isSel = interest in selectedInterests
                                 FilterChip(
                                     selected = isSel,
@@ -491,7 +491,7 @@ fun ProfileScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Your email and private details are never shown publicly. Only your display name, city, bio, and interests appear to activity hosts.",
+                        text = "Your public profile can show your name, username, photo, city, bio and interests. A block hides that host’s listings on this device.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (state.blockedUsers.isEmpty()) {

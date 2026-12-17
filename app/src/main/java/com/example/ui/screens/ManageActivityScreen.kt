@@ -64,9 +64,9 @@ fun ManageActivityScreen(
     onRemoveParticipant: (OutsyActivity, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (activity == null) {
+    if (activity == null || activity.hostId != state.currentUser.id) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-            Text("Activity not found")
+            Text("This activity is unavailable to manage.")
             TextButton(onClick = onBack) { Text("Back") }
         }
         return
@@ -112,9 +112,11 @@ fun ManageActivityScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Capacity: ${activity.currentParticipants} / ${activity.maxParticipants} (${activity.spotsLeft} spots open)",
+                        text = if (activity.isCancelled) "Cancelled" else "${activity.currentParticipants} of ${activity.maxParticipants} places taken",
                         style = MaterialTheme.typography.titleMedium
                     )
+                    androidx.compose.material3.LinearProgressIndicator(progress = { activity.currentParticipants.toFloat() / activity.maxParticipants.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+                    Text("${activity.date} · ${activity.time} · ${activity.venue}, ${activity.city}")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -206,6 +208,7 @@ fun ManageActivityScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
+                                enabled = !activity.isCancelled && activity.spotsLeft > 0 && !com.example.domain.recommendation.FreeTimePlans.past(activity),
                                 onClick = { onResolveRequest(req, activity, true) },
                                 colors = ButtonDefaults.buttonColors(containerColor = OutsyEmerald),
                                 shape = RoundedCornerShape(12.dp),
@@ -215,7 +218,7 @@ fun ManageActivityScreen(
                             ) {
                                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.size(4.dp))
-                                Text("Accept")
+                                Text(if (activity.spotsLeft == 0) "Full" else "Accept")
                             }
                             OutlinedButton(
                                 onClick = { onResolveRequest(req, activity, false) },
@@ -288,7 +291,7 @@ fun ManageActivityScreen(
         AlertDialog(
             onDismissRequest = { showCancelConfirm = false },
             title = { Text("Cancel Activity?") },
-            text = { Text("Participants will be notified that ${activity.title} is cancelled.") },
+            text = { Text("Cancel ${activity.title}? People will no longer be able to join.") },
             confirmButton = {
                 Button(
                     onClick = {

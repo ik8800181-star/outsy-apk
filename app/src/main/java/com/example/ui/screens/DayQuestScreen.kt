@@ -56,13 +56,14 @@ fun DayQuestScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("DayQuest", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Your personal free-time coach and skill-building space.",
+                "Complete a quick task for points or practise a skill.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = coachMode, onClick = { coachMode = true }, label = { Text("Daily coach") })
             FilterChip(selected = !coachMode, onClick = { coachMode = false }, label = { Text("Skill challenges") })
         }
@@ -71,7 +72,7 @@ fun DayQuestScreen(
         } else {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your learning journey", style = MaterialTheme.typography.titleLarge)
+                Text("Skill progress", style = MaterialTheme.typography.titleLarge)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("${state.dayQuestState.xp} XP", style = MaterialTheme.typography.headlineSmall)
                     Text("•")

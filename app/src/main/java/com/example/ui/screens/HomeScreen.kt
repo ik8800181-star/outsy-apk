@@ -68,28 +68,28 @@ fun HomeScreen(
     onOpenFriends: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val active = state.visibleActivities.filter { !it.isCancelled }
-    val userInterests = state.currentUser.interests
-    // Only label activities as recommended, nearby, popular or trending when
-    // the underlying data actually supports that claim. Empty sections are hidden.
-    val recommended = active.filter { act ->
-        userInterests.any { interest ->
-            act.category.displayName.contains(interest, true) ||
-                act.title.contains(interest, true)
+    val active = state.visibleActivities.filterNot {
+        it.isCancelled || com.example.domain.recommendation.FreeTimePlans.past(it)
+    }.sortedByDescending { it.createdAtEpochMs }
+    val shown = mutableSetOf<String>()
+    fun section(limit: Int, include: (OutsyActivity) -> Boolean) =
+        active.asSequence().filter(include).filter { shown.add(it.id) }.take(limit).toList()
+    val nearby = section(5) { state.currentUser.city.isNotBlank() && it.city.equals(state.currentUser.city.trim(), true) }
+    val recommended = section(5) { act ->
+        state.currentUser.interests.any { interest ->
+            act.category.displayName.contains(interest, true) || act.title.contains(interest, true)
         }
-    }.take(5)
-
-    val popular = active.filter { it.isPopular }.take(5)
-    val nearby = active.filter { it.city.equals(state.currentUser.city, true) }.take(5)
-    val trending = active.filter { it.isTrending }.take(5)
-    val upcoming = active.take(4)
+    }
+    val popular = section(5) { it.isPopular }
+    val trending = section(5) { it.isTrending }
+    val upcoming = section(4) { true }
 
     LazyColumn(
         modifier = modifier.testTag("home_list")
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Header: Outsy branding + Greeting + Avatar + Notification Bell
         item {
@@ -134,12 +134,12 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Hey ${state.currentUser.name.substringBefore(" ")} 👋",
+                        text = state.currentUser.name.trim().substringBefore(" ").let { if (it.isEmpty()) "Welcome" else "Hello, $it" },
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Make your free time count today.",
+                        text = "What would you like to do?",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -189,6 +189,8 @@ fun HomeScreen(
         }
 
         // Search bar shortcut
+        item { ImFreeHeroCard(onClick = onOpenImFree) }
+
         item {
             Surface(
                 modifier = Modifier
@@ -218,11 +220,6 @@ fun HomeScreen(
             }
         }
 
-        // Prominent I'm Free CTA
-        item {
-            ImFreeHeroCard(onClick = onOpenImFree)
-        }
-
         if (state.session.isDemoSession || com.example.BuildConfig.OUTSY_SOCIAL) {
             item {
                 androidx.compose.material3.OutlinedButton(onClick = onOpenFriends,
@@ -235,7 +232,7 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(
-                    title = "Explore by Category",
+                    title = "Browse by interest",
                     actionLabel = "All",
                     onAction = onOpenDiscover
                 )
@@ -243,11 +240,11 @@ fun HomeScreen(
                     items(ActivityGroup.entries) { group ->
                         CategoryGroupTile(
                             group = group,
-                            icon = when (group) {
-                                ActivityGroup.SPORTS_FITNESS -> Icons.Rounded.SportsCricket
-                                ActivityGroup.SOCIAL -> Icons.Rounded.Groups
-                                ActivityGroup.CREATIVE -> Icons.Rounded.Palette
-                                ActivityGroup.LEARNING_EXPLORATION -> Icons.Rounded.MenuBook
+                            art = when (group) {
+                                ActivityGroup.SPORTS_FITNESS -> com.example.R.drawable.activity_badminton
+                                ActivityGroup.SOCIAL -> com.example.R.drawable.activity_cafe_meetups
+                                ActivityGroup.CREATIVE -> com.example.R.drawable.activity_painting
+                                ActivityGroup.LEARNING_EXPLORATION -> com.example.R.drawable.activity_book_clubs
                             },
                             onClick = { onSelectGroup(group) }
                         )
@@ -260,7 +257,7 @@ fun HomeScreen(
         if (recommended.isNotEmpty()) {
             item {
                 HorizontalActivitySection(
-                    title = "Recommended for You",
+                    title = "For your interests",
                     activities = recommended,
                     savedIds = state.savedActivityIds,
                     onSeeAll = onOpenDiscover,
@@ -274,7 +271,7 @@ fun HomeScreen(
         if (nearby.isNotEmpty()) {
             item {
                 HorizontalActivitySection(
-                    title = "Nearby in ${state.currentUser.city}",
+                    title = "In ${state.currentUser.city}",
                     activities = nearby,
                     savedIds = state.savedActivityIds,
                     onSeeAll = onOpenDiscover,
@@ -288,7 +285,7 @@ fun HomeScreen(
         if (popular.isNotEmpty()) {
             item {
                 HorizontalActivitySection(
-                    title = "Popular Right Now",
+                    title = "Popular activities",
                     activities = popular,
                     savedIds = state.savedActivityIds,
                     onSeeAll = onOpenDiscover,
@@ -301,7 +298,7 @@ fun HomeScreen(
         if (trending.isNotEmpty()) {
             item {
                 HorizontalActivitySection(
-                    title = "Trending Experiences",
+                    title = "Trending activities",
                     activities = trending,
                     savedIds = state.savedActivityIds,
                     onSeeAll = onOpenDiscover,
@@ -311,10 +308,18 @@ fun HomeScreen(
             }
         }
 
-        // Upcoming Meetups (Full rich cards)
-        item {
+        if (active.isEmpty()) item {
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text("No listings to show", style = MaterialTheme.typography.titleMedium)
+                    Text("You can still get a personal suggestion for your break.", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenImFree) { Text("Pick an idea") }
+                }
+            }
+        }
+        if (upcoming.isNotEmpty()) item {
             SectionHeader(
-                title = "Upcoming Meetups",
+                title = "More activities",
                 actionLabel = "Discover All",
                 onAction = onOpenDiscover
             )
@@ -346,7 +351,7 @@ private fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
+            text = title, modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -359,7 +364,7 @@ private fun SectionHeader(
 @Composable
 private fun CategoryGroupTile(
     group: ActivityGroup,
-    icon: ImageVector,
+    art: Int,
     onClick: () -> Unit
 ) {
     Surface(
@@ -373,20 +378,9 @@ private fun CategoryGroupTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(art), null, Modifier.size(38.dp)
+            )
             Text(
                 text = group.label,
                 style = MaterialTheme.typography.labelLarge,
@@ -406,7 +400,7 @@ private fun HorizontalActivitySection(
     onSaveClick: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = title, actionLabel = "See all", onAction = onSeeAll)
+        SectionHeader(title = title, actionLabel = "Discover", onAction = onSeeAll)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(activities, key = { it.id }) { activity ->
                 CompactActivityCard(

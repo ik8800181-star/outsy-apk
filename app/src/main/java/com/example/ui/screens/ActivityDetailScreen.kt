@@ -103,9 +103,11 @@ fun ActivityDetailScreen(
     val isSaved = activity.id in state.savedActivityIds
     val activityMembers = state.members.filter { it.activityId == activity.id }
     val hasPendingRequest = state.joinRequests.any {
-        it.activityId == activity.id && it.requesterId == state.currentUser.id
+        it.activityId == activity.id && it.requesterId == state.currentUser.id &&
+            it.status == com.example.domain.model.JoinRequestStatus.PENDING
     }
 
+    var confirmLeave by remember(activity.id) { mutableStateOf(false) }
     var showJoinRequestDialog by remember { mutableStateOf(false) }
     var joinNote by remember { mutableStateOf("") }
     var showReportDialog by remember { mutableStateOf(false) }
@@ -171,7 +173,7 @@ fun ActivityDetailScreen(
                         ) {
                             Icon(
                                 imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                                contentDescription = "Save activity",
+                                contentDescription = if (isSaved) "Remove bookmark" else "Save activity",
                                 tint = if (isSaved) OutsyLime else Color.White
                             )
                         }
@@ -221,8 +223,8 @@ fun ActivityDetailScreen(
                         }
                     }
                     Text(
-                        text = activity.title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = activity.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = Color.White
                     )
                 }
@@ -357,7 +359,7 @@ fun ActivityDetailScreen(
                                 )
                             }
                             Text(
-                                text = "${activity.spotsLeft} spots left",
+                                text = when { activity.isCancelled -> "Cancelled"; activity.spotsLeft == 0 -> "Full"; activity.spotsLeft == 1 -> "1 spot left"; else -> "${activity.spotsLeft} spots left" },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = OutsyEmerald
                             )
@@ -365,7 +367,7 @@ fun ActivityDetailScreen(
 
                         if (activityMembers.isEmpty()) {
                             Text(
-                                text = "Be among the first to join this meetup!",
+                                text = "No participant names available.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -418,12 +420,12 @@ fun ActivityDetailScreen(
                     ) {
                         Icon(Icons.Filled.ManageAccounts, contentDescription = null, tint = OutsyLime)
                         Spacer(Modifier.size(8.dp))
-                        Text("Manage Activity & Join Requests", fontWeight = FontWeight.Bold)
+                        Text("Manage activity", fontWeight = FontWeight.Bold)
                     }
                 } else if (!activity.isCancelled) {
                     if (isJoined) {
                         OutlinedButton(
-                            onClick = { onLeaveActivity(activity) },
+                            onClick = { confirmLeave = true },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -441,9 +443,15 @@ fun ActivityDetailScreen(
                                 .fillMaxWidth()
                                 .height(50.dp)
                         ) {
-                            Text("Join Request Sent (Pending)")
+                            Text("Waiting for host approval")
                         }
-                    } else if (activity.spotsLeft > 0) {
+                    } else if (com.example.domain.recommendation.FreeTimePlans.past(activity)) {
+                        Text("This activity has ended.")
+                    } else if (activity.spotsLeft == 0) {
+                        Text("All places are taken.", style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text("Join now to take a place, or send a request for the host to review.",
+                            style = MaterialTheme.typography.bodyMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -476,6 +484,14 @@ fun ActivityDetailScreen(
                 }
             }
         }
+    }
+
+    if (confirmLeave) {
+        AlertDialog(onDismissRequest = { confirmLeave = false },
+            title = { Text("Leave this activity?") },
+            text = { Text("Leaving ${activity.title} releases your place for another person.") },
+            confirmButton = { TextButton({ confirmLeave = false; onLeaveActivity(activity) }) { Text("Leave") } },
+            dismissButton = { TextButton({ confirmLeave = false }) { Text("Stay") } })
     }
 
     if (showJoinRequestDialog) {

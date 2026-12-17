@@ -30,9 +30,25 @@ import java.util.TimeZone
 class AppwriteDataService {
     private val db: TablesDB get() = AppwriteClientProvider.tablesDB
 
+    // Read a stable sequence of pages before replacing any cached data.
+    private suspend fun allRows(table: String): List<io.appwrite.models.Row<Map<String, Any>>> {
+        val rows = mutableListOf<io.appwrite.models.Row<Map<String, Any>>>()
+        var cursor: String? = null
+        do {
+            val queries = mutableListOf(Query.orderAsc("\$id"), Query.limit(100))
+            cursor?.let { queries.add(Query.cursorAfter(it)) }
+            val page = db.listRows(DATABASE_ID, table, queries).rows
+            rows.addAll(page)
+            val next = if (page.size == 100) page.last().id else null
+            check(next == null || cursor != next)
+            cursor = next
+        } while (cursor != null)
+        return rows
+    }
+
     suspend fun publishPublicProfile(profile: UserProfile) {
         if (!profile.profilePublic) {
-            try { db.deleteRow(DATABASE_ID, PUBLIC_PROFILES, profile.id) } catch (_: Exception) { }
+            try { db.deleteRow(DATABASE_ID, PUBLIC_PROFILES, profile.id) } catch (e: io.appwrite.exceptions.AppwriteException) { if (e.code != 404) throw e }
             return
         }
         val owner = Role.user(profile.id)
@@ -52,7 +68,8 @@ class AppwriteDataService {
         )
         try {
             db.updateRow(DATABASE_ID, PUBLIC_PROFILES, profile.id, data)
-        } catch (_: Exception) {
+        } catch (e: io.appwrite.exceptions.AppwriteException) {
+            if (e.code != 404) throw e
             db.createRow(
                 DATABASE_ID, PUBLIC_PROFILES, profile.id, data,
                 listOf(Permission.read(Role.users()), Permission.update(owner), Permission.delete(owner))
@@ -61,8 +78,7 @@ class AppwriteDataService {
     }
 
     suspend fun listPublicProfiles(): List<UserProfile> {
-        val rows = db.listRows(DATABASE_ID, PUBLIC_PROFILES, listOf(Query.limit(100)))
-        return rows.rows.map { row ->
+        return allRows(PUBLIC_PROFILES).map { row ->
             val d = row.data
             val interests = try {
                 val json = org.json.JSONArray(d["interestsJson"] as? String ?: "[]")
@@ -85,8 +101,7 @@ class AppwriteDataService {
     }
 
     suspend fun listActivities(): List<OutsyActivity> {
-        val response = db.listRows(DATABASE_ID, ACTIVITIES, listOf(Query.limit(100)))
-        return response.rows.mapNotNull { row ->
+        return allRows(ACTIVITIES).mapNotNull { row ->
             val d = row.data
             val id = row.id
             val hostId = d["hostId"] as? String ?: d["creatorId"] as? String ?: return@mapNotNull null
@@ -342,8 +357,7 @@ class AppwriteDataService {
     }
 
     suspend fun listParticipants(): List<ActivityMember> {
-        val rows = db.listRows(DATABASE_ID, ATTENDEES, listOf(Query.limit(100)))
-        return rows.rows.map { row ->
+        return allRows(ATTENDEES).map { row ->
             val d = row.data
             ActivityMember(
                 activityId = d["activityId"] as? String ?: "",
