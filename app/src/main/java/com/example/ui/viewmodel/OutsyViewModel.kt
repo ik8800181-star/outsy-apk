@@ -5,6 +5,7 @@ import android.app.Application
 import android.location.Geocoder
 import android.net.Uri
 import android.os.Build
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.BlockedUserEntity
@@ -130,6 +131,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = OutsyRepository(application.applicationContext)
     private val recommendationProvider: RecommendationProvider = RuleBasedRecommendationEngine()
+    val demoRequested = mutableStateOf(false)
 
     private val _localState = MutableStateFlow(LocalUiHolders())
     private val _dayQuestState = MutableStateFlow(DayQuestUserState())
@@ -315,6 +317,32 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Provides the bundled demo experience immediately while local persistence
+     * catches up. Demo content is never written to the remote Appwrite backend.
+     */
+    fun displayState(state: OutsyUiState): OutsyUiState {
+        if (!demoRequested.value || (state.session.isDemoSession && state.activities.any { it.isDemo })) return state
+        return state.copy(
+            session = state.session.copy(
+                isLoggedIn = true,
+                isDemoSession = true,
+                currentUserId = DemoSeedData.demoCurrentUser.id,
+                accessToken = ""
+            ),
+            currentUser = DemoSeedData.demoCurrentUser,
+            allProfiles = DemoSeedData.demoProfiles,
+            activities = DemoSeedData.demoActivities,
+            members = DemoSeedData.demoMembers,
+            joinRequests = DemoSeedData.demoJoinRequests,
+            notifications = DemoSeedData.demoNotifications,
+            savedActivityIds = emptySet(),
+            blockedUsers = emptyList(),
+            recommendations = recommendationProvider.rank(state.imFreeQuery, DemoSeedData.demoActivities),
+            activeRecommendationIndex = 0
+        )
+    }
+
     fun clearAuthError() {
         _localState.update { it.copy(authError = null) }
     }
@@ -324,6 +352,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun enterDemoMode() {
+        demoRequested.value = true
         // Switch the UI immediately. Room/DataStore seeding runs on IO and must
         // not block the auth screen from transitioning to the app shell.
         val previous = uiState.value.session
@@ -436,6 +465,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        demoRequested.value = false
         viewModelScope.launch {
             repository.logout()
             _localState.update { it.copy(sessionOverride = null, statusMessage = "Signed out") }
