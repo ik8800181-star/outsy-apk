@@ -39,6 +39,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -302,21 +303,14 @@ fun ImFreeScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        DemoSeedData.supportedCities.filter { it != "All Cities" }.forEach { city ->
-                            FilterChip(
-                                selected = query.city.equals(city, true),
-                                onClick = {
-                                    onUpdateQuery { it.copy(city = city) }
-                                    onGenerateRecommendations()
-                                },
-                                label = { Text(city) }
-                            )
-                        }
-                    }
+                    OutlinedTextField(
+                        value = query.city,
+                        onValueChange = { city -> onUpdateQuery { it.copy(city = city) } },
+                        modifier = Modifier.fillMaxWidth().testTag("im_free_city_input"),
+                        label = { Text("City, area or place in Pakistan") },
+                        placeholder = { Text("e.g. Lahore, DHA Phase 6, Model Town") },
+                        singleLine = true
+                    )
 
                     Button(
                         onClick = onGenerateRecommendations,
