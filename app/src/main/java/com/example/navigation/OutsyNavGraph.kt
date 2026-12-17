@@ -59,6 +59,7 @@ import com.example.ui.viewmodel.OutsyUiState
 import com.example.ui.viewmodel.OutsyViewModel
 
 object OutsyRoutes {
+    const val FRIENDS = "friends"
     const val HOME = "home"
     const val DISCOVER = "discover"
     const val IM_FREE = "im_free"
@@ -190,6 +191,7 @@ fun OutsyApp(
                     onOpenActivity = { id -> navController.navigate(OutsyRoutes.activityDetail(id)) },
                     onToggleSave = viewModel::toggleSaveActivity,
                     onOpenNotifications = { navController.navigate(OutsyRoutes.NOTIFICATIONS) },
+                    onOpenFriends = { navController.navigate(OutsyRoutes.FRIENDS) },
                     onOpenProfile = { navigateTab(navController, OutsyRoutes.PROFILE) }
                 )
             }
@@ -380,6 +382,13 @@ fun OutsyApp(
                 )
             }
 
+            composable(OutsyRoutes.FRIENDS) {
+                com.example.ui.screens.FriendsScreen(state,
+                    onBack = { navController.popBackStack() },
+                    openActivity = { navController.navigate(OutsyRoutes.activityDetail(it)) },
+                    toggleSave = viewModel::toggleSaveActivity,
+                    block = viewModel::blockUser)
+            }
             composable(OutsyRoutes.NOTIFICATIONS) {
                 NotificationsScreen(
                     state = state,

@@ -1,6 +1,8 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -99,23 +101,28 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Daily coach").assertIsDisplayed()
         composeRule.onNodeWithTag("coach_generate").performScrollTo().assertIsDisplayed()
-    }
-    @Test
-    fun fiveMinuteFitnessChecklistUpdatesScore() {
-        composeRule.onNodeWithTag("auth_demo_button").performScrollTo().performClick()
-        composeRule.waitUntil(30_000) { composeRule.onAllNodesWithTag("tab_im_free").fetchSemanticsNodes().isNotEmpty() }
+
+        // Continue the same demo session. DataStore survives Activity recreation.
         composeRule.onNodeWithTag("tab_im_free").performClick()
+        val list = composeRule.onNodeWithTag("im_free_list")
+        list.performScrollToNode(hasText("5 min"))
         composeRule.onNodeWithText("5 min").performScrollTo().performClick()
-        composeRule.onNodeWithTag("focus_MOVE").performScrollTo().performClick()
-        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("coach_start_pushups").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("coach_start_pushups").performScrollTo().performClick()
-        val finish = composeRule.onNodeWithTag("coach_complete_pushups")
-        finish.assertIsNotEnabled()
-        repeat(3) { composeRule.onNodeWithTag("step_pushups_$it").performScrollTo().performClick() }
-        finish.performScrollTo().performClick()
-        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("coach_complete_pushups").fetchSemanticsNodes().isEmpty() }
+        fun tap(tag: String) {
+            list.performScrollToNode(hasTestTag(tag))
+            composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+        }
+        tap("focus_MOVE")
+        tap("coach_start_pushups")
+        composeRule.onNodeWithTag("coach_complete_pushups").assertIsNotEnabled()
+        repeat(3) { tap("step_pushups_$it") }
+        tap("coach_complete_pushups")
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithText("Completed today  ·  +10 points").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("tab_day_quest").performClick()
         composeRule.waitUntil(15_000) { composeRule.onAllNodesWithText("10 points").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText("10 points").assertIsDisplayed()
+        composeRule.onNodeWithText("10 points").performScrollTo().assertIsDisplayed()
     }
 }

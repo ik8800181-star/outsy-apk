@@ -18,6 +18,8 @@ android {
     applicationId = "com.aistudio.outsy.qkmztr"
     minSdk = 24
     targetSdk = 36
+    // Enable only in a staging build connected to a provisioned social function.
+    buildConfigField("boolean", "OUTSY_SOCIAL", (providers.gradleProperty("outsySocial").orNull == "true").toString())
     versionCode = 1
     versionName = "1.0"
 

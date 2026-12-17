@@ -65,6 +65,7 @@ fun HomeScreen(
     onToggleSave: (String) -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenFriends: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val active = state.visibleActivities.filter { !it.isCancelled }
@@ -222,6 +223,14 @@ fun HomeScreen(
             ImFreeHeroCard(onClick = onOpenImFree)
         }
 
+        if (state.session.isDemoSession || com.example.BuildConfig.OUTSY_SOCIAL) {
+            item {
+                androidx.compose.material3.OutlinedButton(onClick = onOpenFriends,
+                    modifier = Modifier.fillMaxWidth().testTag("home_friends")) {
+                    Text("Friends · Scores, activities & chat")
+                }
+            }
+        }
         // Activity Categories
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
