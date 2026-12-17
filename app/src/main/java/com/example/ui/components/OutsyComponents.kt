@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -115,13 +116,13 @@ fun ActivityCoverImage(
     contentDescription: String,
     modifier: Modifier = Modifier
 ) {
-    val fallback = drawableForCategory(category)
+    val categoryPainter = rememberVectorPainter(image = activityCategoryIcon(category))
     if (!imageUrl.isNullOrBlank()) {
         AsyncImage(
             model = imageUrl,
             contentDescription = contentDescription,
-            placeholder = painterResource(fallback),
-            error = painterResource(fallback),
+            placeholder = categoryPainter,
+            error = categoryPainter,
             contentScale = ContentScale.Crop,
             modifier = modifier
         )
@@ -169,13 +170,7 @@ private fun activityCategoryIcon(category: ActivityCategory): ImageVector = when
     ActivityCategory.CITY_EXPLORATION -> Icons.Filled.Explore
 }
 
-private fun activityCoverColors(category: ActivityCategory): List<Color> = when (category) {
-    ActivityCategory.CRICKET -> listOf(Color(0xFF123B35), Color(0xFF25866A))
-    ActivityCategory.FOOTBALL -> listOf(Color(0xFF183B63), Color(0xFF347EB4))
-    ActivityCategory.BASKETBALL -> listOf(Color(0xFF713C1E), Color(0xFFE08A3B))
-    ActivityCategory.BADMINTON, ActivityCategory.TENNIS -> listOf(Color(0xFF28513A), Color(0xFF76A94B))
-    ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING -> listOf(Color(0xFF25465C), Color(0xFF4F9C9B))
-    ActivityCategory.GYM, ActivityCategory.YOGAprivate fun activityCategoryTint(category: ActivityCategory): Color = when (category) {
+private fun activityCategoryTint(category: ActivityCategory): Color = when (category) {
     ActivityCategory.CRICKET, ActivityCategory.BADMINTON, ActivityCategory.TENNIS,
     ActivityCategory.RUNNING, ActivityCategory.CYCLING, ActivityCategory.HIKING ->
         Color(0xFF176B52)

@@ -230,6 +230,7 @@ fun OutsyApp(
                         viewModel.selectDiscoverCategory(category)
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     },
+                    onDetectLocation = viewModel::detectCityFromLocation,
                     onOpenDayQuest = { navigateTab(navController, OutsyRoutes.DAY_QUEST) }
                 )
             }
