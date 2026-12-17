@@ -12,11 +12,14 @@ data class CoachTask(
     val id: String, val title: String, val minutes: Int, val focus: CoachFocus,
     val energy: CoachEnergy, val place: CoachPlace, val steps: List<String>,
     val benefit: String
-)
+) {
+    val points: Int get() = 10 + (minutes - 5).coerceIn(0, 20)
+}
 
 data class CoachRequest(
     val minutes: Int, val focus: CoachFocus = CoachFocus.ANY,
-    val energy: CoachEnergy = CoachEnergy.MEDIUM, val place: CoachPlace = CoachPlace.ANY
+    val energy: CoachEnergy = CoachEnergy.MEDIUM, val place: CoachPlace = CoachPlace.ANY,
+    val interests: Set<String> = emptySet(), val solo: Boolean = false
 )
 
 object FreeTimeCoach {
@@ -71,14 +74,27 @@ object FreeTimeCoach {
             "Make your study materials easier to find.", "Select one folder", "Rename and sort important files", "Back up important work; avoid deleting originals")
     )
 
+    private val interestsByFocus = mapOf(
+        CoachFocus.MOVE to setOf("Cricket", "Badminton", "Football", "Running", "Hiking", "Yoga"),
+        CoachFocus.CONNECT to setOf("Board Games", "Cafe Meetups", "Food Exploration"),
+        CoachFocus.LEARN to setOf("Coding Meetups", "Book Clubs"),
+        CoachFocus.CREATE to setOf("Photography", "Sketching"),
+        CoachFocus.RESET to setOf("Music")
+    )
+
+    fun interestFor(task: CoachTask, request: CoachRequest): String? =
+        request.interests.sorted().firstOrNull { it in interestsByFocus[task.focus].orEmpty() }
+
     fun recommend(request: CoachRequest, completed: Set<String> = emptySet(), variation: Int = 0): List<CoachTask> {
         if (request.minutes <= 0) return emptyList()
         val eligible = tasks.filter {
-            it.id !in completed && it.minutes <= request.minutes &&
+            (!request.solo || it.focus != CoachFocus.CONNECT) &&
+                it.id !in completed && it.minutes <= request.minutes &&
                 (request.focus == CoachFocus.ANY || it.focus == request.focus) &&
                 it.energy.ordinal <= request.energy.ordinal &&
                 (request.place == CoachPlace.ANY || it.place == CoachPlace.ANY || it.place == request.place)
-        }.sortedWith(compareByDescending<CoachTask> { it.energy == request.energy }
+        }.sortedWith(compareByDescending<CoachTask> { interestFor(it, request) != null }
+            .thenByDescending { it.energy == request.energy }
             .thenByDescending { it.minutes }.thenBy { it.id })
         if (eligible.isEmpty()) return emptyList()
         val offset = Math.floorMod(variation, eligible.size)

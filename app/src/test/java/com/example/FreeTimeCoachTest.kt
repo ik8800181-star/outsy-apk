@@ -53,4 +53,17 @@ class FreeTimeCoachTest {
             setOf("2026-12-16|walk", "2026-12-16|recall", "2026-12-15|walk"),
             "2026-12-16"))
     }
+
+    @Test fun interestsAndSoloAffectTheFirstIdea() {
+        val r = CoachRequest(15, interests = setOf("Photography"), solo = true)
+        assertEquals("photo", FreeTimeCoach.recommend(r).first().id)
+        for (i in 0..25) assertTrue(FreeTimeCoach.recommend(r, variation = i).none { it.focus == CoachFocus.CONNECT })
+    }
+
+    @Test fun repeatCreditIsLimitedToSeparateDays() {
+        val records = setOf("2026-12-15|pushups", "2026-12-16|pushups", "2026-12-16|walk", "2026-12-16|unknown")
+        assertEquals(35, CoachHistory.points(records))
+        assertEquals(25, CoachHistory.points(records, listOf("2026-12-16")))
+        assertEquals(7, CoachHistory.recentDays().distinct().size)
+    }
 }

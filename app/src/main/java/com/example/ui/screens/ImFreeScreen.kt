@@ -81,7 +81,7 @@ fun ImFreeScreen(
     val query = state.imFreeQuery
     val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)?.takeIf { it.activity.isDemo == state.session.isDemoSession }
 
-    val timeOptions = listOf(30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
+    val timeOptions = listOf(5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
     val budgetOptions = listOf(0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500 PKR")
     val interestChoices = DemoSeedData.availableInterests.take(10)
 
@@ -122,7 +122,7 @@ fun ImFreeScreen(
                         )
                     }
                     Text(
-                        text = "Turn spare hours into real plans",
+                        text = "How much time do you have?",
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White
                     )
@@ -146,7 +146,7 @@ fun ImFreeScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("1. How much free time do you have?", style = MaterialTheme.typography.titleSmall)
+                    Text("Time available", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -167,7 +167,26 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("2. Available budget?", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().testTag("im_free_dayquest_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Try this now", style = MaterialTheme.typography.titleLarge)
+                Text("Personal idea · Self-reported, once a day", style = MaterialTheme.typography.bodySmall)
+                androidx.compose.runtime.key(state.session.currentUserId, state.session.isDemoSession) {
+                    FreeTimeCoachContent(state, quick = true)
+                }
+                OutlinedButton(onClick = onOpenDayQuest, modifier = Modifier.fillMaxWidth().testTag("im_free_start_dayquest")) {
+                    Text("My score & full plan")
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Find an event", style = MaterialTheme.typography.titleLarge)
+                    Text("Available budget?", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -188,7 +207,7 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("3. Current energy level?", style = MaterialTheme.typography.titleSmall)
+                    Text("Current energy level?", style = MaterialTheme.typography.titleSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EnergyLevel.entries.forEach { energy ->
                             FilterChip(
@@ -202,7 +221,7 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("4. Go solo or with others?", style = MaterialTheme.typography.titleSmall)
+                    Text("Go solo or with others?", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -219,7 +238,7 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("5. Indoor or outdoor?", style = MaterialTheme.typography.titleSmall)
+                    Text("Indoor or outdoor?", style = MaterialTheme.typography.titleSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EnvironmentType.entries.forEach { env ->
                             FilterChip(
@@ -233,7 +252,7 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("6. Pick interests (optional)", style = MaterialTheme.typography.titleSmall)
+                    Text("Pick interests (optional)", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -255,7 +274,7 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("7. City or location", style = MaterialTheme.typography.titleSmall)
+                    Text("City or location", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -288,28 +307,6 @@ fun ImFreeScreen(
                         Spacer(Modifier.size(8.dp))
                         Text("Find activities", fontWeight = FontWeight.Bold)
                     }
-                }
-            }
-        }
-
-        // Personal ideas remain available even when no real event matches the query.
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth().testTag("im_free_dayquest_card"),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("DAYQUEST · PERSONAL COACH", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("Not sure what to do right now?", style = MaterialTheme.typography.titleLarge)
-                    Text("Get a short personal plan for your available time: movement, study, creativity, social ideas or a quiet break.")
-                    Text("Suggested tasks, not scheduled events. Works without an event nearby.", style = MaterialTheme.typography.bodySmall)
-                    Button(
-                        onClick = onOpenDayQuest,
-                        modifier = Modifier.fillMaxWidth().testTag("im_free_start_dayquest"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OutsyNavy, contentColor = Color.White)
-                    ) { Text("Open my free-time coach", fontWeight = FontWeight.Bold) }
                 }
             }
         }
