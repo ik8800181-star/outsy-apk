@@ -102,6 +102,7 @@ fun ImFreeScreen(
 
     LazyColumn(
         modifier = modifier
+            .testTag("im_free_list")
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
