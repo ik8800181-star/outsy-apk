@@ -3,69 +3,72 @@
 Last updated: 2026-12-17
 
 ## Branch and safety
-- [x] Created `release/v1` from `improve/commercial-quality-v1` (starting commit `04cc2d933c05b654d87396ac4aa532a0f8f91b57`).
+- [x] Created `release/v1` from `improve/commercial-quality-v1`.
+- [x] Integrated the Pakistan-location branch into `release/v1` with a merge commit. The conflicting shared-artwork file was intentionally kept from the commercial branch, which has per-category bundled assets and license documentation.
 - [x] Left `main` and all source branches unchanged.
-- [x] Audited branch graph: `improve/commercial-quality-v1` is 13 commits ahead of `improve/real-world-quality`; `fix/pakistan-cities-location` diverges from commercial-quality-v1 by 13 commits on each side, with common base `f742b45feba10733b0e8b361807b2f9d633ae689`.
-- [ ] Integrate location branch changes into release/v1 and review conflicts; no merge to main.
+- [x] Kept the merge isolated to `release/v1`; no production Appwrite data or permissions were changed.
 
-## Phase 1 — branch audit / backend source of truth
-- [x] Reviewed commercial-quality branch and location branch file-level changes.
-- [x] Confirmed Appwrite client SDK is present and the commercial branch's readiness notes identify Appwrite as the intended live backend.
-- [ ] Complete a runtime dependency audit proving all live auth/data/storage paths use Appwrite only; legacy Supabase classes remain and must not be deleted until call sites are proven unused.
-- [ ] Audit Appwrite row permissions, server-derived identity, host ownership, membership uniqueness, capacity races, reports/blocks, and notification writes.
-- [ ] Add server-side transactional functions for protected activity/member operations; staging Appwrite provisioning is an owner task.
-- [ ] Add migration and rollback scripts only after schema and target environment are confirmed.
+## Phase 1 — branch audit / backend
+- [x] Compared `improve/commercial-quality-v1` and `fix/pakistan-cities-location`; they had diverged from their common base.
+- [x] Confirmed Appwrite is the only enabled live backend in `OutsyRepository` (`isSupabaseConfigured` returns false). Legacy Supabase classes and dead fallback code remain for reference; they were not deleted without a full call-site removal review.
+- [x] Recorded release and owner blockers in `OWNER_TASKS.md`.
+- [ ] Complete security review of Appwrite table/row permissions and verify server-derived identity.
+- [ ] Move activity creation/edit/cancel and membership/request/approval/decline/leave/capacity writes behind authenticated Appwrite Functions with atomic capacity checks.
+- [ ] Add staged migration and rollback scripts only after staging schema is confirmed.
 
 ## Phase 2 — build / tests / APK
-- [x] Inspected latest failing Actions run #203 (commit `ff2ff29`): Kotlin compilation completed; unit tests failed.
-- [x] Identified exact failing test: `OutsyRecommendationAndJourneyTest.demo mode onboarding navigates through core Outsy tabs`, line 85, a Compose scroll lookup for a cricket event after entering a search query.
-- [ ] Fix the test/underlying async UI issue without weakening assertions.
-- [ ] Run complete unit test suite and debug APK build; upload APK artifact only after both pass.
-- [ ] Build and verify signed release AAB after owner supplies signing setup.
+- [x] Inspected Actions run #203: compilation succeeded, but the test task failed and the APK build/upload were skipped.
+- [x] Found the failing Compose journey test waited for text in a lazy list before scrolling; off-screen rows are not composed until the list scrolls. Restored a scroll-to-node assertion rather than weakening the test.
+- [x] Made demo seed recovery restore missing activities when the local activity table is empty.
+- [x] Added `release/v1` to the APK workflow push triggers.
+- [ ] Latest release/v1 CI run #211 was still running its unit-test step at the last check. No passing test/build result or APK artifact is confirmed yet.
+- [ ] After tests pass, confirm APK artifact exists and download it.
+- [ ] Configure protected signing secrets and produce a signed release AAB after owner setup.
 
 ## Phase 3 — accounts
-- [ ] Verify sign-up, email verification, login, session restore/expiry, password reset, logout, and account deletion end to end.
-- [ ] Add/verify account deletion function and data-erasure policy.
+- [x] Confirmed Appwrite email/password sign-up, sign-in, and current-session logout code paths exist.
+- [ ] Email verification, password reset, session-expiry recovery, and account deletion are not verified; account deletion is not implemented in the inspected service.
+- [ ] Verify startup session identity with Appwrite and test with real staging accounts.
 
 ## Phase 4 — activities
-- [ ] Replace text date/time with date/time pickers and canonical timestamp/timezone storage.
-- [ ] Verify create/edit/cancel and visibility from a second account.
+- [ ] Replace date/time text and weekday presets with native date/time pickers and canonical timestamp/timezone storage.
+- [ ] Verify create/edit/cancel and second-user visibility.
 
 ## Phase 5 — joining
-- [ ] Move request/approve/decline/leave/capacity enforcement to authenticated server functions with atomic membership/capacity checks.
-- [ ] Test concurrent attempts for the last slot with two staging accounts.
+- [ ] Client-side checks are not sufficient for capacity or ownership. Implement server-authoritative membership/request functions with atomic last-slot handling.
+- [ ] Test request, approve, decline, leave, retries, and simultaneous joins with two staging accounts.
 
 ## Phase 6 — location
-- [ ] Integrate Pakistan location changes into release/v1.
-- [ ] Remove hard-coded city restrictions from user-facing location entry; support searchable typed Pakistani city/area/place plus optional GPS and permission-denied fallback.
-- [ ] Verify location on a physical device. Not verified by CI.
+- [x] Added fine/coarse runtime permission handling for the I’m Free location action and retained Pakistan-only reverse-geocode acceptance.
+- [x] Removed the fixed city catalogue from I’m Free and Discover location entry; both accept a typed city, area, or place.
+- [x] Typed location matching now checks activity city and venue fields in Discover and the free-time recommendation engine.
+- [ ] GPS permission flows and geocoding are not verified on a physical device; typed-place matching is not verified against live Appwrite records.
 
 ## Phase 7 — images
-- [x] Commercial branch includes category-specific bundled artwork and an artwork license file.
-- [ ] Audit each bundled image's source/license and record per-asset provenance.
-- [ ] Verify uploaded photos persist as remote storage URLs, restart stability, upload errors, and fallback rendering.
-- [ ] Unique-per-activity random/remote artwork behavior is not verified or implemented as a general guarantee.
+- [x] Kept the commercial branch's per-category bundled artwork and image license file.
+- [ ] Verify each asset's commercial-use license and record individual provenance.
+- [ ] Verify host upload, remote URL persistence after restart, retry/error handling, and unique no-repeat imagery across separate activities. These are not fully verified.
 
 ## Phase 8 — free time
-- [x] Commercial branch includes Free Time Coach, DayQuest, and I'm Free recommendation code.
-- [ ] Consolidate these into one coherent flow and test real event vs self-directed idea labeling.
+- [x] Commercial branch contains the Free Time Coach, DayQuest, and I’m Free components.
+- [ ] Consolidate the screens into one guided flow and verify that real events are clearly distinguished from self-directed ideas.
 
 ## Phase 9 — social and safety
-- [x] Commercial branch includes Friends UI/service and a staging social-function implementation with unit tests.
-- [ ] Chat is not verified as live production messaging; deploy function in staging, verify auth/blocks/private profiles, abuse reporting, and retention.
-- [ ] Verify notifications, block/report enforcement, and account deletion across backend.
+- [x] Commercial branch contains Friends UI/service code and a staging social-function implementation with unit tests.
+- [ ] Live chat, notifications, block/report enforcement, moderation, account erasure, and Appwrite function deployment are not verified.
+- [ ] Run two-user staging tests and abuse/reporting tests.
 
 ## Phase 10 — UI
-- [ ] Audit loading/empty/error/offline states, small-screen layouts, dark mode, accessibility, and system back navigation.
-- [ ] Verify on physical devices.
+- [ ] Audit loading/empty/error/offline states, dark mode, accessibility, compact screens, and system back navigation on physical devices.
 
 ## Phase 11 — release
-- [ ] Configure private upload signing and produce signed AAB.
-- [ ] Add privacy policy and account deletion links.
-- [ ] Configure crash reporting and operational monitoring.
+- [ ] Configure private upload signing and produce a signed AAB.
+- [ ] Publish privacy policy and account/data deletion links.
+- [ ] Configure crash reporting, backups, support, and operational monitoring.
 
-## Current known blockers / failing checks
-- Latest checked Actions run #203: test task failed; build and artifact upload were skipped.
-- Test failure at line 85 is a Compose semantics lookup that cannot find the expected cricket card after search; investigate state timing and data/filter conditions before changing assertions.
-- The CI workflow has a debug keystore only; debug APK is not a Play-ready signed release.
-- Appwrite staging configuration and physical-device/two-user access are unavailable in this repository-only session.
+## Known release blockers
+- No confirmed passing CI run or downloadable APK yet.
+- The current CI pipeline has only a debug APK path, not a Play-ready signed AAB.
+- Appwrite staging project/schema/permissions and function deployment require owner access.
+- Two-user, GPS, image upload, offline, and physical-device verification remain outstanding.
+- See `OWNER_TASKS.md` for the owner-only setup and access tasks.
