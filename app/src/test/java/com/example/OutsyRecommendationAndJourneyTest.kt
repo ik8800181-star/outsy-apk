@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.data.local.DemoSeedData
@@ -23,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class OutsyRecommendationAndJourneyTest {
 
     @get:Rule
@@ -56,7 +57,7 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
 
         // Step 1: Enter Demo Mode from Auth screen
-        composeRule.onNodeWithTag("auth_demo_button").performClick()
+        composeRule.onNodeWithTag("auth_demo_button").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntil(timeoutMillis = 60_000) {
             composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty()
         }
