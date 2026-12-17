@@ -102,7 +102,7 @@ class OutsyRepository(
 
     suspend fun ensureDemoDataSeeded() = withContext(Dispatchers.IO) {
         val currentPrefs = prefs.sessionPrefs.first()
-        if (!currentPrefs.isDemoSeeded && dao.getActivityCount() == 0) {
+        if (dao.getActivityCount() == 0) {
             dao.insertProfiles(DemoSeedData.demoProfiles.map { it.toEntity() })
             dao.insertActivities(DemoSeedData.demoActivities.map { it.toEntity() })
             dao.insertMembers(DemoSeedData.demoMembers.map { it.toEntity() })
