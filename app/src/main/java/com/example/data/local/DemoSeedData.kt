@@ -18,29 +18,6 @@ import com.example.domain.model.UserProfile
  */
 object DemoSeedData {
 
-    val supportedCities = listOf(
-        "All Cities",
-        "Lahore",
-        "Karachi",
-        "Islamabad",
-        "Rawalpindi",
-        "Faisalabad",
-        "Multan",
-        "Peshawar",
-        "Quetta",
-        "Sialkot",
-        "Gujranwala",
-        "Hyderabad",
-        "Bahawalpur",
-        "Sargodha",
-        "Abbottabad",
-        "Mardan",
-        "Swat",
-        "Muzaffarabad",
-        "Gilgit",
-        "Skardu"
-    )
-
     val availableInterests = listOf(
         "Cricket", "Badminton", "Football", "Running", "Hiking", "Yoga",
         "Board Games", "Cafe Meetups", "Food Exploration", "Photography",
