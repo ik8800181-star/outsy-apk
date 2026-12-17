@@ -44,7 +44,10 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
         if (activity.spotsLeft <= 0) return false
 
         val cityIsUnrestricted = query.city.isBlank() || query.city.equals("All Cities", ignoreCase = true)
-        if (!cityIsUnrestricted && !activity.city.equals(query.city, ignoreCase = true)) return false
+        if (!cityIsUnrestricted &&
+            !activity.city.contains(query.city, ignoreCase = true) &&
+            !activity.venue.contains(query.city, ignoreCase = true)
+        ) return false
 
         when (query.environmentType) {
             EnvironmentType.INDOOR -> if (activity.isOutdoor) return false
