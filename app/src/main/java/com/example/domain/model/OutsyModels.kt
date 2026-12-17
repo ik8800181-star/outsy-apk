@@ -48,7 +48,7 @@ enum class ActivityCategory(
 
     companion object {
         fun fromName(value: String): ActivityCategory =
-            entries.firstOrNull { it.name.equals(value, true) || it.displayName.equals(value, true) }
+            entries.firstOrNull { it.name.equals(value.trim(), true) || it.displayName.equals(value.trim(), true) }
                 ?: GROUP_HANGOUTS
     }
 }
@@ -187,7 +187,7 @@ data class ImFreeQuery(
     val socialPreference: SocialPreference = SocialPreference.SOCIAL,
     val environmentType: EnvironmentType = EnvironmentType.OUTDOOR,
     val selectedInterests: Set<String> = emptySet(),
-    val city: String = "Lahore"
+    val city: String = "All Cities"
 )
 
 data class ActivityRecommendation(

@@ -18,17 +18,46 @@ object FreeTimePlans {
         return format.parse(value, position)?.time?.takeIf { position.index == value.length }
     }
     private fun dayString(epoch: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }.format(epoch)
+    fun day(offset: Int = 0, reference: Long = System.currentTimeMillis()): String {
+        val cal = Calendar.getInstance(zone).apply { timeInMillis = reference; add(Calendar.DAY_OF_YEAR, offset) }
+        return dayString(cal.timeInMillis)
+    }
+
+    fun eventDay(activity: OutsyActivity): String {
+        val date = activity.date.trim()
+        return when (date.lowercase(Locale.US)) {
+            "today" -> day(0, activity.createdAtEpochMs)
+            "tomorrow" -> day(1, activity.createdAtEpochMs)
+            else -> date
+        }
+    }
+
+    fun matchesDate(activity: OutsyActivity, filter: String, now: Long = System.currentTimeMillis()): Boolean {
+        if (filter == "Any Date") return true
+        if (activity.isDemo && activity.date.equals(filter, true)) return true
+        val date = eventDay(activity)
+        val epoch = parse(date, "yyyy-MM-dd") ?: return date.equals(filter, true)
+        return when (filter) {
+            "Today" -> date == day(0, now)
+            "Tomorrow" -> date == day(1, now)
+            else -> date == filter || SimpleDateFormat("EEEE", Locale.US).apply { timeZone = zone }.format(epoch).equals(filter, true)
+        }
+    }
+
+    fun start(date: String, time: String): Long? {
+        val value = "$date ${time.trim()}"
+        return parse(value, "yyyy-MM-dd h:mm a") ?: parse(value, "yyyy-MM-dd HH:mm")
+    }
+
+    fun past(activity: OutsyActivity, now: Long = System.currentTimeMillis()): Boolean {
+        if (activity.isDemo) return false
+        val start = start(eventDay(activity), activity.time) ?: return false
+        return start + activity.durationMinutes * 60_000L <= now
+    }
+
     fun fitsWindow(activity: OutsyActivity, availableMinutes: Int, now: Long = System.currentTimeMillis()): Boolean {
         if (availableMinutes <= 0 || activity.durationMinutes <= 0) return false
-        val date = activity.date.trim()
-        val calendar = Calendar.getInstance(zone).apply { timeInMillis = activity.createdAtEpochMs }
-        val normalized = when (date.lowercase(Locale.US)) {
-            "today" -> dayString(calendar.timeInMillis)
-            "tomorrow" -> { calendar.add(Calendar.DAY_OF_YEAR, 1); dayString(calendar.timeInMillis) }
-            else -> if (parse(date, "yyyy-MM-dd") != null) date else return false
-        }
-        val value = "$normalized ${activity.time.trim()}"
-        val start = parse(value, "yyyy-MM-dd h:mm a") ?: parse(value, "yyyy-MM-dd HH:mm") ?: return false
+        val start = start(eventDay(activity), activity.time) ?: return false
         return start >= now && start + activity.durationMinutes * 60_000L <= now + availableMinutes * 60_000L
     }
     fun ideas(query: ImFreeQuery): List<FreeTimeIdea> {

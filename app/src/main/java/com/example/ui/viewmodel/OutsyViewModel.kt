@@ -3,6 +3,8 @@ package com.example.ui.viewmodel
 import android.annotation.SuppressLint
 import android.app.Application
 import android.location.Geocoder
+import com.example.domain.search.PlaceSearch
+import com.example.domain.recommendation.FreeTimePlans
 import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.mutableStateOf
@@ -89,10 +91,10 @@ data class OutsyUiState(
         get() = members.filter { it.userId == currentUser.id }.map { it.activityId }.toSet()
 
     val hostedActivities: List<OutsyActivity>
-        get() = activities.filter { it.hostId == currentUser.id }
+        get() = visibleActivities.filter { it.hostId == currentUser.id }
 
     val joinedActivities: List<OutsyActivity>
-        get() = activities.filter { it.id in joinedActivityIds && it.hostId != currentUser.id }
+        get() = visibleActivities.filter { it.id in joinedActivityIds && it.hostId != currentUser.id }
 
     val savedActivities: List<OutsyActivity>
         get() = visibleActivities.filter { it.id in savedActivityIds }
@@ -104,10 +106,8 @@ data class OutsyUiState(
 
             val matchesCat = discoverFilter.category == null || act.category == discoverFilter.category
             val matchesGroup = discoverFilter.group == null || act.category.group == discoverFilter.group
-            val matchesCity = discoverFilter.city == "All Cities" ||
-                act.city.equals(discoverFilter.city, ignoreCase = true)
-            val matchesDate = discoverFilter.dateFilter == "Any Date" ||
-                act.date.equals(discoverFilter.dateFilter, ignoreCase = true)
+            val matchesCity = PlaceSearch.matches(act.city, act.venue, discoverFilter.city)
+            val matchesDate = FreeTimePlans.matchesDate(act, discoverFilter.dateFilter)
             val matchesBudget = discoverFilter.maxBudgetPkr == null ||
                 act.estimatedCostPkr <= discoverFilter.maxBudgetPkr
             val matchesSkill = discoverFilter.skillLevel == null ||
@@ -120,7 +120,7 @@ data class OutsyUiState(
                 EnvironmentType.EITHER -> true
             }
 
-            !act.isCancelled &&
+            !act.isCancelled && !FreeTimePlans.past(act) &&
                 matchesQuery && matchesCat && matchesGroup && matchesCity &&
                 matchesDate && matchesBudget && matchesSkill && matchesEnv
         }
@@ -246,6 +246,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             if (repository.sessionPrefs.first().isDemoSession) repository.ensureDemoDataSeeded()
             if (repository.sessionPrefs.first().isLoggedIn) {
                 repository.syncFromSupabase()
+                useProfileCity()
                 _dayQuestState.value = repository.loadDayQuestState()
             }
             generateRecommendations()
@@ -409,10 +410,12 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             _localState.update { it.copy(isLoading = true, authError = null) }
-            when (val res = repository.signIn(email, password)) {
+            when (val res = repository.signIn(email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
+                    useProfileCity()
                     refreshDayQuestState()
+                    generateRecommendations()
                     _localState.update {
                     it.copy(sessionOverride = null, isLoading = false, statusMessage = "Welcome back to Outsy!")
                     }
@@ -425,17 +428,18 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun register(name: String, username: String, city: String, email: String, password: String) {
-        if (name.isBlank() || username.isBlank() || email.isBlank() || password.length < 6) {
+        if (name.isBlank() || username.isBlank() || city.isBlank() || email.isBlank() || password.length < 8) {
             _localState.update {
-                it.copy(authError = "Complete all fields and use a 6+ character password.")
+                it.copy(authError = "Enter your name, username, city and email. Use at least 8 characters for the password.")
             }
             return
         }
         viewModelScope.launch {
             _localState.update { it.copy(isLoading = true, authError = null) }
-            when (val res = repository.register(name, username, city, email, password)) {
+            when (val res = repository.register(name, username, PlaceSearch.clean(city), email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
+                useProfileCity()
                     refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
@@ -484,6 +488,11 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetDiscoverFilter() {
         _localState.update { it.copy(discoverFilter = DiscoverFilter()) }
+    }
+
+    private suspend fun useProfileCity() {
+        val prefs = repository.sessionPrefs.first()
+        if (!prefs.isDemoSession) updateImFreeQuery { it.copy(city = prefs.selectedCity.ifBlank { PlaceSearch.ALL }) }
     }
 
     fun updateImFreeQuery(transform: (ImFreeQuery) -> ImFreeQuery) {
@@ -577,12 +586,18 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         durationMinutes: Int,
         energyLevel: EnergyLevel,
         isOutdoor: Boolean,
-        imageUri: Uri?
+        imageUri: Uri?,
+        onSaved: (String) -> Unit = {}
     ) {
+        if (_localState.value.isLoading) return
         viewModelScope.launch {
             _localState.update { it.copy(isLoading = true) }
             val user = uiState.value.currentUser
             val existing = existingId?.let { id -> uiState.value.activities.firstOrNull { it.id == id } }
+            if (existingId != null && (existing == null || existing.hostId != user.id)) {
+                _localState.update { it.copy(isLoading = false, statusMessage = "This activity cannot be edited.") }
+                return@launch
+            }
             val uploadedImage = try {
                 if (imageUri != null) repository.uploadImageIfRemote("activity-images", imageUri, user.id)
                 else existing?.imageUrl
@@ -599,7 +614,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 date = date.trim(),
                 time = time.trim(),
                 venue = venue.trim(),
-                city = city.trim(),
+                city = PlaceSearch.clean(city),
                 hostId = existing?.hostId ?: user.id,
                 hostName = existing?.hostName ?: user.name,
                 hostUsername = existing?.hostUsername ?: user.username,
@@ -627,6 +642,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 )
             }
+            if (result.isSuccess) onSaved(activity.id)
         }
     }
 
@@ -687,28 +703,22 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             val updated = current.copy(
                 name = name.trim().ifBlank { current.name },
                 username = username.trim().lowercase().replace(" ", "_").ifBlank { current.username },
-                city = city.trim().ifBlank { current.city },
+                city = PlaceSearch.clean(city).ifBlank { current.city },
                 bio = bio.trim(),
                 interests = interests,
                 profilePublic = profilePublic,
                 shareLocation = shareLocation,
                 avatarUrl = avatarUrl
             )
-            repository.updateProfile(updated)
-            _localState.update { it.copy(statusMessage = "Profile saved") }
-        }
-    }
-
-    fun setCity(city: String) {
-        viewModelScope.launch {
-            repository.setSelectedCity(city)
-            val current = uiState.value.currentUser
-            repository.updateProfile(current.copy(city = city))
-            _localState.update {
-                it.copy(
-                    imFreeQuery = it.imFreeQuery.copy(city = city),
-                    statusMessage = "City set to $city"
-                )
+            try {
+                repository.updateProfile(updated)
+                if (current.city != updated.city) {
+                    updateImFreeQuery { it.copy(city = updated.city) }
+                    generateRecommendations()
+                }
+                _localState.update { it.copy(statusMessage = "Profile saved") }
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Could not sync your profile. Check your connection and retry.") }
             }
         }
     }
@@ -719,9 +729,11 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleShareLocation(enabled: Boolean) {
         viewModelScope.launch {
-            repository.setShareLocation(enabled)
-            val current = uiState.value.currentUser
-            repository.updateProfile(current.copy(shareLocation = enabled))
+            try {
+                repository.updateProfile(uiState.value.currentUser.copy(shareLocation = enabled))
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = "Could not sync the location setting. Please retry.") }
+            }
         }
     }
 

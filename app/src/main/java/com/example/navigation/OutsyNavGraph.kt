@@ -145,6 +145,7 @@ fun OutsyApp(
                         val selected = currentRoute == tab.route
                         NavigationBarItem(
                             selected = selected,
+                            alwaysShowLabel = false,
                             onClick = { navigateTab(navController, tab.route) },
                             icon = {
                                 Icon(
@@ -183,8 +184,9 @@ fun OutsyApp(
                 HomeScreen(
                     state = state,
                     onOpenImFree = { navigateTab(navController, OutsyRoutes.IM_FREE) },
-                    onOpenDiscover = { navigateTab(navController, OutsyRoutes.DISCOVER) },
+                    onOpenDiscover = { viewModel.resetDiscoverFilter(); navigateTab(navController, OutsyRoutes.DISCOVER) },
                     onSelectGroup = { group ->
+                        viewModel.resetDiscoverFilter()
                         viewModel.selectDiscoverGroup(group)
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     },
@@ -226,11 +228,11 @@ fun OutsyApp(
                     },
                     onSaveActivity = viewModel::toggleSaveActivity,
                     onFindPeople = { category ->
-                        viewModel.selectDiscoverCategory(category)
+                        viewModel.updateDiscoverFilter { com.example.domain.model.DiscoverFilter(group = category.group, city = state.imFreeQuery.city.ifBlank { "All Cities" }) }
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     },
                     onExploreSimilar = { category ->
-                        viewModel.selectDiscoverCategory(category)
+                        viewModel.updateDiscoverFilter { com.example.domain.model.DiscoverFilter(category = category, city = state.imFreeQuery.city.ifBlank { "All Cities" }) }
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     },
                     onDetectLocation = viewModel::detectCityFromLocation,
@@ -238,9 +240,10 @@ fun OutsyApp(
                 )
             }
 
-            composable(OutsyRoutes.CREATE) {
+            composable(OutsyRoutes.CREATE) { createEntry ->
                 CreateActivityScreen(
                     defaultCity = state.currentUser.city,
+                    publishing = state.isLoading,
                     onPublish = { existingId, title, cat, desc, date, time, city, venue, maxP, skill, cost, dur, energy, outdoor, imageUri ->
                         viewModel.publishActivity(
                             existingId = existingId,
@@ -257,9 +260,15 @@ fun OutsyApp(
                             durationMinutes = dur,
                             energyLevel = energy,
                             isOutdoor = outdoor,
-                            imageUri = imageUri
+                            imageUri = imageUri,
+                            onSaved = { id ->
+                                if (navController.currentBackStackEntry == createEntry) {
+                                    navController.navigate(OutsyRoutes.activityDetail(id)) {
+                                        popUpTo(OutsyRoutes.CREATE) { inclusive = true }
+                                    }
+                                }
+                            }
                         )
-                        navigateTab(navController, OutsyRoutes.DISCOVER)
                     }
                 )
             }
@@ -340,6 +349,7 @@ fun OutsyApp(
                 val activity = state.activities.firstOrNull { it.id == activityId }
                 CreateActivityScreen(
                     defaultCity = state.currentUser.city,
+                    publishing = state.isLoading,
                     editingActivity = activity,
                     onBack = { navController.popBackStack() },
                     onPublish = { existingId, title, cat, desc, date, time, city, venue, maxP, skill, cost, dur, energy, outdoor, imageUri ->
@@ -358,9 +368,9 @@ fun OutsyApp(
                             durationMinutes = dur,
                             energyLevel = energy,
                             isOutdoor = outdoor,
-                            imageUri = imageUri
+                            imageUri = imageUri,
+                            onSaved = { if (navController.currentBackStackEntry == entry) navController.popBackStack() }
                         )
-                        navController.popBackStack()
                     }
                 )
             }

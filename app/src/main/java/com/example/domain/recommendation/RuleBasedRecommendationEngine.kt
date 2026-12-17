@@ -43,11 +43,7 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
         if (activity.estimatedCostPkr < 0 || activity.estimatedCostPkr > query.maxBudgetPkr) return false
         if (activity.spotsLeft <= 0) return false
 
-        val cityIsUnrestricted = query.city.isBlank() || query.city.equals("All Cities", ignoreCase = true)
-        if (!cityIsUnrestricted &&
-            !activity.city.contains(query.city, ignoreCase = true) &&
-            !activity.venue.contains(query.city, ignoreCase = true)
-        ) return false
+        if (!com.example.domain.search.PlaceSearch.matches(activity.city, activity.venue, query.city)) return false
 
         when (query.environmentType) {
             EnvironmentType.INDOOR -> if (activity.isOutdoor) return false

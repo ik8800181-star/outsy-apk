@@ -54,7 +54,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.example.data.local.DemoSeedData
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
 import com.example.domain.model.ActivityCategory
 import com.example.domain.model.ActivityGroup
 import com.example.domain.model.DiscoverFilter
@@ -116,7 +118,7 @@ fun DiscoverScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Discover Activities",
+                    text = "Discover", modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -124,7 +126,7 @@ fun DiscoverScreen(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
-                        .testTag("discover_city_selector")
+                        .weight(1f, fill = false).testTag("discover_city_selector")
                         .clickable { showCitySheet = true }
                 ) {
                     Row(
@@ -139,7 +141,7 @@ fun DiscoverScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = filter.city,
+                            text = filter.city, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -156,11 +158,10 @@ fun DiscoverScreen(
                     value = filter.query,
                     onValueChange = { q ->
                         onUpdateFilter { current ->
-                            if (q.isNotBlank()) current.copy(query = q, category = null, group = null)
-                            else current.copy(query = q)
+                            current.copy(query = q)
                         }
                     },
-                    placeholder = { Text("Search cricket, football, cafes, workshops...") },
+                    placeholder = { Text("Search activities, hosts or places") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (filter.query.isNotEmpty()) {
@@ -224,6 +225,10 @@ fun DiscoverScreen(
                         selected = filter.category == cat,
                         onClick = {
                             onSelectCategory(if (filter.category == cat) null else cat)
+                        },
+                        leadingIcon = {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(
+                                com.example.ui.components.drawableForCategory(cat)), null, Modifier.size(23.dp))
                         },
                         label = { Text(cat.displayName) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -294,10 +299,11 @@ fun DiscoverScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Select City", style = MaterialTheme.typography.headlineSmall)
+                Text("Where do you want to look?", style = MaterialTheme.typography.headlineSmall)
                 OutlinedButton(
                     onClick = {
                         val hasPermission = ContextCompat.checkSelfPermission(
@@ -315,16 +321,11 @@ fun DiscoverScreen(
                 ) {
                     Icon(Icons.Filled.MyLocation, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("Detect My City (Optional Location)")
+                    Text("Use my location for this search")
                 }
-                OutlinedTextField(
-                    value = filter.city,
-                    onValueChange = { city -> onUpdateFilter { it.copy(city = city) } },
-                    modifier = Modifier.fillMaxWidth().testTag("discover_city_input"),
-                    label = { Text("City, area or place in Pakistan") },
-                    placeholder = { Text("e.g. Lahore, DHA Phase 6, Model Town") },
-                    singleLine = true
-                )
+                com.example.ui.components.PlaceField(state, filter.city, "discover_city_input") { city ->
+                    onUpdateFilter { it.copy(city = city.ifBlank { "All Cities" }) }
+                }
                 TextButton(onClick = { showCitySheet = false }) {
                     Text("Apply location")
                 }
@@ -334,13 +335,14 @@ fun DiscoverScreen(
     }
 
     if (showFilterSheet) {
-        val dateOptions = listOf("Any Date", "Today", "Tomorrow", "Friday", "Saturday", "Sunday")
+        val dateOptions = listOf("Any Date", "Today", "Tomorrow", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
         val budgetOptions = listOf(null to "Any", 0 to "Free", 300 to "≤ 300 PKR", 500 to "≤ 500 PKR", 1000 to "≤ 1000 PKR")
 
         ModalBottomSheet(onDismissRequest = { showFilterSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {

@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import com.example.domain.recommendation.FreeTimePlans
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,6 +73,7 @@ import com.example.ui.theme.OutsyNavyDeep
 @Composable
 fun CreateActivityScreen(
     defaultCity: String,
+    publishing: Boolean = false,
     editingActivity: OutsyActivity? = null,
     onBack: (() -> Unit)? = null,
     onPublish: (
@@ -90,14 +95,17 @@ fun CreateActivityScreen(
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val zone = java.util.TimeZone.getTimeZone("Asia/Karachi")
+    fun calendar() = java.util.Calendar.getInstance(zone)
     var title by remember(editingActivity) { mutableStateOf(editingActivity?.title ?: "") }
     var selectedCategory by remember(editingActivity) {
         mutableStateOf(editingActivity?.category ?: ActivityCategory.CRICKET)
     }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var description by remember(editingActivity) { mutableStateOf(editingActivity?.description ?: "") }
-    var date by remember(editingActivity) { mutableStateOf(editingActivity?.date ?: "Today") }
-    var time by remember(editingActivity) { mutableStateOf(editingActivity?.time ?: "5:30 PM") }
+    var date by remember(editingActivity) { mutableStateOf(editingActivity?.let { FreeTimePlans.eventDay(it) } ?: FreeTimePlans.day()) }
+    var time by remember(editingActivity) { mutableStateOf(editingActivity?.time ?: "") }
     var city by remember(editingActivity, defaultCity) {
         mutableStateOf(editingActivity?.city ?: defaultCity)
     }
@@ -152,7 +160,7 @@ fun CreateActivityScreen(
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
-                        text = "Bring people together around a real-world experience.",
+                        text = "Choose a public meeting point and tell people what to bring.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -177,37 +185,22 @@ fun CreateActivityScreen(
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                if (pickedImageUri != null) {
-                    AsyncImage(
-                        model = pickedImageUri,
-                        contentDescription = "Selected activity cover",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                Box(Modifier.fillMaxSize()) {
+                    com.example.ui.components.ActivityCoverImage(
+                        imageUrl = pickedImageUri?.toString() ?: editingActivity?.imageUrl,
+                        category = selectedCategory, contentDescription = selectedCategory.displayName + " cover",
+                        modifier = Modifier.fillMaxSize(), artworkModifier = Modifier.padding(bottom = 26.dp)
                     )
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AddPhotoAlternate,
-                            contentDescription = "Add optional activity photo",
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Add Optional Activity Photo",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Text(
-                            text = "Uses secure Android Photo Picker",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Surface(Modifier.align(Alignment.BottomCenter).padding(6.dp), shape = RoundedCornerShape(14.dp),
+                        color = OutsyNavyDeep) {
+                        Text(if (pickedImageUri != null || editingActivity?.imageUrl != null) "Change photo" else "Add a photo · optional",
+                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White,
+                            style = MaterialTheme.typography.labelMedium)
                     }
                 }
+            }
+            if (pickedImageUri != null) {
+                androidx.compose.material3.TextButton(onClick = { pickedImageUri = null }) { Text("Undo photo selection") }
             }
         }
 
@@ -247,7 +240,8 @@ fun CreateActivityScreen(
                 ) {
                     ActivityCategory.entries.forEach { cat ->
                         DropdownMenuItem(
-                            text = { Text("${cat.displayName} — ${cat.group.label}") },
+                            leadingIcon = { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.example.ui.components.drawableForCategory(cat)), null, Modifier.size(32.dp)) },
+                            text = { Text(cat.displayName) },
                             onClick = {
                                 selectedCategory = cat
                                 categoryMenuExpanded = false
@@ -274,47 +268,44 @@ fun CreateActivityScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Date & Time *", style = MaterialTheme.typography.titleSmall)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("Today", "Tomorrow", "Friday", "Saturday", "Sunday").forEach { preset ->
-                        FilterChip(
-                            selected = date == preset,
-                            onClick = { date = preset },
-                            label = { Text(preset) }
-                        )
+                Text("Date and time · Pakistan time", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Today", "Tomorrow").forEachIndexed { i, label ->
+                        FilterChip(selected = date == FreeTimePlans.day(i),
+                            onClick = { date = FreeTimePlans.day(i); validationError = null },
+                            label = { Text(label) })
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = date,
-                        onValueChange = { date = it },
-                        label = { Text("Date") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = time,
-                        onValueChange = { time = it },
-                        label = { Text("Time") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        val c = calendar()
+                        FreeTimePlans.start(date, "12:00")?.let { c.timeInMillis = it }
+                        android.app.DatePickerDialog(context, { _, year, month, day ->
+                            date = java.lang.String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                            validationError = null
+                        }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                    }) { Text(date) }
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        val c = calendar()
+                        FreeTimePlans.start(FreeTimePlans.day(), time)?.let { c.timeInMillis = it }
+                        android.app.TimePickerDialog(context, { _, h, m ->
+                            time = java.lang.String.format(java.util.Locale.US, "%d:%02d %s", (h+11)%12+1, m, if (h < 12) "AM" else "PM")
+                            validationError = null
+                        }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), false).show()
+                    }) { Text(time.ifBlank { "Choose time" }) }
                 }
             }
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = city,
                     onValueChange = { city = it; validationError = null },
                     label = { Text("City *") },
                     singleLine = true,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .testTag("create_city_input")
                 )
                 OutlinedTextField(
@@ -323,7 +314,7 @@ fun CreateActivityScreen(
                     label = { Text("Venue / Spot *") },
                     singleLine = true,
                     modifier = Modifier
-                        .weight(1.3f)
+                        .fillMaxWidth()
                         .testTag("create_venue_input")
                 )
             }
@@ -334,7 +325,7 @@ fun CreateActivityScreen(
                 OutlinedTextField(
                     value = maxParticipantsText,
                     onValueChange = { maxParticipantsText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Max Participants") },
+                    label = { Text("Capacity incl. host") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -342,7 +333,7 @@ fun CreateActivityScreen(
                 OutlinedTextField(
                     value = budgetText,
                     onValueChange = { budgetText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Est. Cost (PKR)") },
+                    label = { Text("Cost (PKR)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -412,7 +403,7 @@ fun CreateActivityScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Toggle whether this takes place outdoors or indoors",
+                            text = "Choose where people will meet",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -443,9 +434,23 @@ fun CreateActivityScreen(
 
         item {
             Button(
+                enabled = !publishing,
                 onClick = {
-                    val maxP = maxParticipantsText.toIntOrNull() ?: 8
-                    val cost = budgetText.toIntOrNull() ?: 0
+                    val maxP = maxParticipantsText.toIntOrNull() ?: 0
+                    val cost = budgetText.toIntOrNull() ?: -1
+                    val start = FreeTimePlans.start(date, time)
+                    if (start == null || start <= System.currentTimeMillis()) {
+                        validationError = "Choose a future date and time."
+                        return@Button
+                    }
+                    if (cost < 0) {
+                        validationError = "Enter a cost in PKR. Use 0 for a free event."
+                        return@Button
+                    }
+                    if (maxP < (editingActivity?.currentParticipants ?: 0)) {
+                        validationError = "Capacity cannot be lower than the current attendance."
+                        return@Button
+                    }
                     if (title.isBlank() || description.isBlank() || city.isBlank() || venue.isBlank()) {
                         validationError = "Please fill in title, description, city, and venue."
                         return@Button
@@ -459,8 +464,8 @@ fun CreateActivityScreen(
                         title,
                         selectedCategory,
                         description,
-                        date.ifBlank { "Today" },
-                        time.ifBlank { "5:30 PM" },
+                        date,
+                        time,
                         city,
                         venue,
                         maxP,
@@ -479,13 +484,13 @@ fun CreateActivityScreen(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .heightIn(min = 54.dp)
                     .testTag("create_publish_button")
             ) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    text = if (editingActivity == null) "Publish Activity" else "Save Changes",
+                    text = if (publishing) "Saving…" else if (editingActivity == null) "Publish activity" else "Save changes",
                     fontWeight = FontWeight.Bold
                 )
             }
