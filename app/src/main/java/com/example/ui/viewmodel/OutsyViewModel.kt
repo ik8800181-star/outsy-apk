@@ -413,7 +413,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.signIn(email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
-                        useProfileCity()
+                    useProfileCity()
                     refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
@@ -439,7 +439,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.register(name, username, PlaceSearch.clean(city), email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
-                useProfileCity()
+                    useProfileCity()
                     refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
@@ -644,6 +644,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 isSoloFriendly = maxParticipants <= 2,
                 imageUrl = uploadedImage,
                 isDemo = uiState.value.session.isDemoSession,
+                createdAtEpochMs = existing?.createdAtEpochMs ?: System.currentTimeMillis(),
                 isCancelled = existing?.isCancelled ?: false
             )
             val result = repository.saveOrUpdateActivity(activity, isEdit = existing != null)
@@ -752,47 +753,50 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun markNotificationRead(id: String) {
-        viewModelScope.launch { repository.markNotificationRead(id) }
-    }
-
-    fun markAllNotificationsRead() {
-        viewModelScope.launch { repository.markAllNotificationsRead() }
-    }
-
-    fun blockUser(userId: String, userName: String) {
+    private fun performAction(
+        failure: String,
+        success: String? = null,
+        operation: suspend () -> Unit
+    ) {
         viewModelScope.launch {
+            try {
+                operation()
+                if (success != null) _localState.update { it.copy(statusMessage = success) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _localState.update { it.copy(statusMessage = failure) }
+            }
+        }
+    }
+
+    fun markNotificationRead(id: String) =
+        performAction("Read status could not sync.") { repository.markNotificationRead(id) }
+
+    fun markAllNotificationsRead() =
+        performAction("Some read receipts could not sync.") { repository.markAllNotificationsRead() }
+
+    fun blockUser(userId: String, userName: String) =
+        performAction("Could not sync this block. Check your connection.", "Blocked $userName") {
             repository.blockUser(userId, userName)
-            _localState.update { it.copy(statusMessage = "Blocked $userName") }
         }
-    }
 
-    fun unblockUser(userId: String) {
-        viewModelScope.launch {
+    fun unblockUser(userId: String) =
+        performAction("Could not unblock this user. Please retry.", "User unblocked") {
             repository.unblockUser(userId)
-            _localState.update { it.copy(statusMessage = "User unblocked") }
         }
-    }
 
-    fun submitReport(targetType: String, targetId: String, reason: String, details: String) {
-        viewModelScope.launch {
-            repository.submitReport(
-                reporterId = uiState.value.currentUser.id,
-                targetType = targetType,
-                targetId = targetId,
-                reason = reason,
-                details = details
-            )
-            _localState.update { it.copy(statusMessage = "Report submitted. Thank you for keeping Outsy safe.") }
+    fun submitReport(targetType: String, targetId: String, reason: String, details: String) =
+        performAction("Could not send this report. Please retry.",
+            if (uiState.value.session.isDemoSession) "Sample report saved on this phone." else "Report sent for review.") {
+            repository.submitReport(uiState.value.currentUser.id, targetType, targetId, reason, details)
         }
-    }
 
-    fun submitFeedback(rating: Int, message: String) {
-        viewModelScope.launch {
+    fun submitFeedback(rating: Int, message: String) =
+        performAction("Could not send feedback. Please retry.",
+            if (uiState.value.session.isDemoSession) "Demo feedback saved on this phone." else "Thanks for your feedback!") {
             repository.submitFeedback(uiState.value.currentUser.id, rating, message)
-            _localState.update { it.copy(statusMessage = "Thanks for your feedback!") }
         }
-    }
 
     @SuppressLint("MissingPermission")
     fun detectCityFromLocation() {

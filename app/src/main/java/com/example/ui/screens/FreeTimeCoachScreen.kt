@@ -71,7 +71,7 @@ fun FreeTimeCoachContent(state: OutsyUiState, quick: Boolean = false) {
     val initialMinutes = state.imFreeQuery.availableMinutes
     val query = state.imFreeQuery
     val solo = query.socialPreference == SocialPreference.SOLO
-    var minutes by rememberSaveable(initialMinutes) { mutableStateOf(listOf(5, 10, 15, 30, 60, 120, 240, 480).minBy { kotlin.math.abs(it - initialMinutes) }) }
+    var minutes by rememberSaveable(initialMinutes) { mutableStateOf(listOf(5, 10, 15, 30, 60, 120, 180, 240, 480).minBy { kotlin.math.abs(it - initialMinutes) }) }
     var focus by rememberSaveable(solo) { mutableStateOf(CoachFocus.ANY.name) }
     var energy by rememberSaveable(query.energyLevel) { mutableStateOf(
         CoachEnergy.entries.firstOrNull { it.name == state.imFreeQuery.energyLevel.name }?.name ?: CoachEnergy.MEDIUM.name
@@ -105,7 +105,7 @@ fun FreeTimeCoachContent(state: OutsyUiState, quick: Boolean = false) {
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(5, 10, 15, 30, 60, 120, 240, 480).forEach { n ->
+            listOf(5, 10, 15, 30, 60, 120, 180, 240, 480).forEach { n ->
                 FilterChip(selected = minutes == n, onClick = { minutes = n },
                     label = { Text(if (n < 60) "$n min" else "${n / 60} hr") })
             }

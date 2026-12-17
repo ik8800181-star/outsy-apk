@@ -95,7 +95,13 @@ fun ImFreeScreen(
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) onDetectLocation()
     }
-    val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)?.takeIf { it.activity.isDemo == state.session.isDemoSession }
+    androidx.compose.runtime.LaunchedEffect(state.activities, state.joinedActivityIds, state.blockedUserIds, state.session.currentUserId) {
+        onGenerateRecommendations()
+    }
+    val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)?.takeIf {
+        it.activity.isDemo == state.session.isDemoSession && it.activity.hostId !in state.blockedUserIds &&
+            !it.activity.isCancelled && it.activity.id !in state.joinedActivityIds
+    }
 
     val timeOptions = listOf(5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 180 to "3 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
     val budgetOptions = listOf(0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500 PKR")

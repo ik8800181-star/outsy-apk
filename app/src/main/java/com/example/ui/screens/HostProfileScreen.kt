@@ -62,7 +62,7 @@ fun HostProfileScreen(
                 id = act.hostId,
                 name = act.hostName,
                 username = act.hostUsername,
-                city = act.city,
+                city = "",
                 bio = "",
                 avatarUrl = act.hostAvatarUrl
             )
@@ -106,7 +106,7 @@ fun HostProfileScreen(
                             Column {
                                 Text(profile.name, style = MaterialTheme.typography.headlineSmall)
                                 Text(
-                                    text = "@${profile.username} • ${profile.city}",
+                                    text = "@${profile.username}" + if (profile.shareLocation && profile.city.isNotBlank()) " · ${profile.city}" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

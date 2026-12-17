@@ -754,7 +754,7 @@ class OutsyRepository(
         dao.markNotificationRead(id)
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.markNotificationRead(session.currentUserId, id) } catch (_: Exception) { }
+            appwriteData.markNotificationRead(session.currentUserId, id)
         }
     }
 
@@ -762,10 +762,8 @@ class OutsyRepository(
         dao.markAllNotificationsRead()
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try {
-                appwriteData.listNotifications(session.currentUserId).filter { !it.isRead }
-                    .forEach { appwriteData.markNotificationRead(session.currentUserId, it.id) }
-            } catch (_: Exception) { }
+            appwriteData.listNotifications(session.currentUserId).filter { !it.isRead }
+                .forEach { appwriteData.markNotificationRead(session.currentUserId, it.id) }
         }
     }
 
@@ -773,16 +771,16 @@ class OutsyRepository(
         dao.blockUser(BlockedUserEntity(userId = userId, userName = userName))
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.blockUser(session.currentUserId, userId, userName) } catch (_: Exception) { }
+            appwriteData.blockUser(session.currentUserId, userId, userName)
         }
     }
 
     suspend fun unblockUser(userId: String) = withContext(Dispatchers.IO) {
-        dao.unblockUser(userId)
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.unblockUser(session.currentUserId, userId) } catch (_: Exception) { }
+            appwriteData.unblockUser(session.currentUserId, userId)
         }
+        dao.unblockUser(userId)
     }
 
     suspend fun submitReport(
@@ -803,7 +801,7 @@ class OutsyRepository(
         )
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.submitReport(reporterId, targetType, targetId, reason, details) } catch (_: Exception) { }
+            appwriteData.submitReport(reporterId, targetType, targetId, reason, details)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.submitReport(
@@ -826,7 +824,7 @@ class OutsyRepository(
         )
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
-            try { appwriteData.submitFeedback(userId, rating, message) } catch (_: Exception) { }
+            appwriteData.submitFeedback(userId, rating, message)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             try {
                 supabaseApi!!.submitFeedback(

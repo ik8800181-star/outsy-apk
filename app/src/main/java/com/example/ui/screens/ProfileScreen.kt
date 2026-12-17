@@ -234,6 +234,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -252,14 +253,15 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Filled.LocationOn, contentDescription = null)
-                            Text("Share location preference", style = MaterialTheme.typography.titleSmall)
+                            Text("Show city on profile", style = MaterialTheme.typography.titleSmall)
                         }
                         Switch(
-                            checked = state.session.shareLocationEnabled,
+                            checked = user.shareLocation,
                             onCheckedChange = onToggleShareLocation
                         )
                     }
@@ -273,6 +275,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -295,6 +298,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -317,6 +321,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -491,7 +496,7 @@ fun ProfileScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Your public profile can show your name, username, photo, city, bio and interests. A block hides that host’s listings on this device.",
+                        text = "Show city controls your profile city. Events you host still show their venue and city. Blocking someone hides their listings on this device.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (state.blockedUsers.isEmpty()) {

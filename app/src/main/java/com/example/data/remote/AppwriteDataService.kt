@@ -58,7 +58,7 @@ class AppwriteDataService {
             "fullName" to profile.name,
             "bio" to profile.bio,
             "avatarUrl" to safeUrl(profile.avatarUrl),
-            "city" to profile.city,
+            "city" to if (profile.shareLocation) profile.city else "",
             "interestsJson" to org.json.JSONArray(profile.interests).toString(),
             "shareLocation" to profile.shareLocation,
             "profilePublic" to true,
@@ -88,7 +88,7 @@ class AppwriteDataService {
                 id = row.id,
                 name = d["fullName"] as? String ?: "",
                 username = d["username"] as? String ?: "",
-                city = d["city"] as? String ?: "",
+                city = if (d["shareLocation"] == true) d["city"] as? String ?: "" else "",
                 bio = d["bio"] as? String ?: "",
                 avatarUrl = d["avatarUrl"] as? String,
                 interests = interests,
@@ -541,19 +541,18 @@ class AppwriteDataService {
             (0 until json.length()).map { json.getString(it) }
         } catch (_: Exception) { emptyList() }
 
-    private suspend fun profileStringList(userId: String, key: String): List<String> =
-        try {
-            val raw = db.getRow(DATABASE_ID, PROFILES, userId).data[key] as? String ?: "[]"
-            val json = org.json.JSONArray(raw)
-            (0 until json.length()).map { json.getString(it) }
-        } catch (_: Exception) { emptyList() }
+    // A failed read must not be mistaken for an empty list during a write.
+    private suspend fun profileStringList(userId: String, key: String): List<String> {
+        val raw = db.getRow(DATABASE_ID, PROFILES, userId).data[key] as? String
+        val json = org.json.JSONArray(raw?.takeIf { it.isNotBlank() } ?: "[]")
+        return (0 until json.length()).map { json.getString(it) }
+    }
 
-    private suspend fun profileObjectList(userId: String, key: String): List<org.json.JSONObject> =
-        try {
-            val raw = db.getRow(DATABASE_ID, PROFILES, userId).data[key] as? String ?: "[]"
-            val json = org.json.JSONArray(raw)
-            (0 until json.length()).map { json.getJSONObject(it) }
-        } catch (_: Exception) { emptyList() }
+    private suspend fun profileObjectList(userId: String, key: String): List<org.json.JSONObject> {
+        val raw = db.getRow(DATABASE_ID, PROFILES, userId).data[key] as? String
+        val json = org.json.JSONArray(raw?.takeIf { it.isNotBlank() } ?: "[]")
+        return (0 until json.length()).map { json.getJSONObject(it) }
+    }
 
     private fun safeUrl(value: String?): String? =
         value?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
