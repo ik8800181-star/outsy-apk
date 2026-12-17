@@ -104,7 +104,8 @@ data class OutsyUiState(
             val matchesCat = discoverFilter.category == null || act.category == discoverFilter.category
             val matchesGroup = discoverFilter.group == null || act.category.group == discoverFilter.group
             val matchesCity = discoverFilter.city == "All Cities" ||
-                act.city.equals(discoverFilter.city, ignoreCase = true)
+                act.city.contains(discoverFilter.city, ignoreCase = true) ||
+                act.venue.contains(discoverFilter.city, ignoreCase = true)
             val matchesDate = discoverFilter.dateFilter == "Any Date" ||
                 act.date.equals(discoverFilter.dateFilter, ignoreCase = true)
             val matchesBudget = discoverFilter.maxBudgetPkr == null ||
