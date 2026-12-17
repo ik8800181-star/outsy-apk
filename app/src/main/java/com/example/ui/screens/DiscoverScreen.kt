@@ -317,20 +317,16 @@ fun DiscoverScreen(
                     Spacer(Modifier.size(8.dp))
                     Text("Detect My City (Optional Location)")
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DemoSeedData.supportedCities.forEach { city ->
-                        FilterChip(
-                            selected = filter.city == city,
-                            onClick = {
-                                onUpdateFilter { it.copy(city = city) }
-                                showCitySheet = false
-                            },
-                            label = { Text(city) }
-                        )
-                    }
+                OutlinedTextField(
+                    value = filter.city,
+                    onValueChange = { city -> onUpdateFilter { it.copy(city = city) } },
+                    modifier = Modifier.fillMaxWidth().testTag("discover_city_input"),
+                    label = { Text("City, area or place in Pakistan") },
+                    placeholder = { Text("e.g. Lahore, DHA Phase 6, Model Town") },
+                    singleLine = true
+                )
+                TextButton(onClick = { showCitySheet = false }) {
+                    Text("Apply location")
                 }
                 Spacer(Modifier.height(20.dp))
             }
