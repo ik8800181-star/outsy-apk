@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-17
 
+## Existing-feature quality audit
+- [x] Added `QUALITY_AUDIT.md` with confirmed source/CI findings, severity, user impact, correction guidance, and feature-by-feature acceptance checks.
+- [x] Confirmed a release build regression: missing `displayState` in `OutsyViewModel` made `MainActivity` fail compilation; restored demo display-state handling in commit `e0db112`.
+- [ ] Verify commit `e0db112` with Actions run #213; at the latest check its unit-test step was still running.
+- [ ] Fix the next failing test/build issue from actual CI logs before claiming the branch builds.
+- [ ] Implement P0/P1 reliability and security fixes in isolated phases with tests; do not alter production Appwrite data/permissions from this repository-only session.
+
 ## Branch and safety
 - [x] Created `release/v1` from `improve/commercial-quality-v1`.
 - [x] Integrated the Pakistan-location branch into `release/v1` with a merge commit. The conflicting shared-artwork file was intentionally kept from the commercial branch, which has per-category bundled assets and license documentation.
@@ -12,7 +19,8 @@ Last updated: 2026-12-17
 - [x] Compared `improve/commercial-quality-v1` and `fix/pakistan-cities-location`; they had diverged from their common base.
 - [x] Confirmed Appwrite is the only enabled live backend in `OutsyRepository` (`isSupabaseConfigured` returns false). Legacy Supabase classes and dead fallback code remain for reference; they were not deleted without a full call-site removal review.
 - [x] Recorded release and owner blockers in `OWNER_TASKS.md`.
-- [ ] Complete security review of Appwrite table/row permissions and verify server-derived identity.
+- [x] Identified client-supplied identity/ownership values in Appwrite data-service methods as a P0 security risk; details and remediation are in `QUALITY_AUDIT.md`.
+- [ ] Complete staging security review of Appwrite table/row permissions and verify server-derived identity.
 - [ ] Move activity creation/edit/cancel and membership/request/approval/decline/leave/capacity writes behind authenticated Appwrite Functions with atomic capacity checks.
 - [ ] Add staged migration and rollback scripts only after staging schema is confirmed.
 
