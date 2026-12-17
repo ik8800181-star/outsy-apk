@@ -33,9 +33,20 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
                     .thenBy { it.activity.durationMinutes }
                     .thenBy { it.activity.estimatedCostPkr }
             )
-            .take(MAX_RECOMMENDATIONS)
             .toList()
     }
+
+    fun rankForWindow(query: ImFreeQuery, activities: List<OutsyActivity>, now: Long = System.currentTimeMillis()): List<ActivityRecommendation> =
+        rank(query, activities.filter { it.isDemo || FreeTimePlans.fitsSelectedWindow(it, query, now) })
+
+    /** Related published events, never presented as fitting the selected window. */
+    fun otherListedEvents(query: ImFreeQuery, activities: List<OutsyActivity>, matchedIds: Set<String>, now: Long = System.currentTimeMillis()): List<OutsyActivity> =
+        activities.filter {
+            !it.isCancelled && !it.isDemo && it.id !in matchedIds &&
+                com.example.domain.search.PlaceSearch.matches(it.city, it.venue, query.city) &&
+                (query.selectedInterests.isEmpty() || matchesSelectedInterest(it, query.selectedInterests)) &&
+                (FreeTimePlans.start(FreeTimePlans.eventDay(it), it.time) ?: Long.MIN_VALUE) >= now
+        }.sortedBy { FreeTimePlans.start(FreeTimePlans.eventDay(it), it.time) }.take(12)
 
     private fun isEligible(activity: OutsyActivity, query: ImFreeQuery): Boolean {
         if (activity.isCancelled) return false
@@ -58,7 +69,7 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
 
         // Energy is treated conservatively: a low-energy request must not be
         // overridden by a merely lower-scoring high-intensity activity.
-        if (activity.energyLevel != query.energyLevel) return false
+        if (query.matchEnergy && activity.energyLevel != query.energyLevel) return false
 
         when (query.socialPreference) {
             SocialPreference.SOLO -> if (!activity.isSoloFriendly) return false
@@ -69,27 +80,16 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
         return true
     }
 
-    private fun matchesSelectedInterest(activity: OutsyActivity, interests: Set<String>): Boolean {
-        val searchable = listOf(
-            activity.category.displayName,
-            activity.category.name,
-            activity.category.group.label,
-            activity.title,
-            activity.description,
-            activity.venue
-        ).joinToString(" ").lowercase()
-        return interests.any { interest ->
-            val wanted = interest.trim().lowercase()
-            wanted.isNotEmpty() && (
-                searchable.contains(wanted) ||
-                    (wanted == "cricket" && searchable.containsAny("tape ball", "batting", "bowling", "wicket")) ||
-                    (wanted == "badminton" && searchable.containsAny("shuttle", "racket")) ||
-                    (wanted == "football" && searchable.containsAny("soccer", "futsal"))
-            )
+    private fun matchesSelectedInterest(activity: OutsyActivity, interests: Set<String>): Boolean =
+        interests.any { interest ->
+            val wanted = interest.trim()
+            val category = com.example.domain.model.ActivityCategory.entries.firstOrNull {
+                it.displayName.equals(wanted, true) || it.name.equals(wanted, true)
+            }
+            wanted.isNotEmpty() && (if (category != null) activity.category == category ||
+                com.example.domain.search.ActivitySearch.matches(activity, wanted)
+                else com.example.domain.search.ActivitySearch.matches(activity, wanted))
         }
-    }
-
-    private fun String.containsAny(vararg values: String): Boolean = values.any(::contains)
 
     private fun score(activity: OutsyActivity, query: ImFreeQuery): ActivityRecommendation {
         var score = 0
@@ -102,7 +102,7 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
         reasons += if (activity.estimatedCostPkr == 0) "free" else "within your budget"
 
         score += 15
-        reasons += "matches your ${query.energyLevel.label.lowercase()} energy"
+        reasons += if (query.matchEnergy) "matches your ${query.energyLevel.label.lowercase()} energy" else "${activity.energyLevel.label.lowercase()} energy activity"
 
         score += 10
         reasons += when (query.environmentType) {
@@ -149,7 +149,4 @@ class RuleBasedRecommendationEngine : RecommendationProvider {
         else if (minutes % 60 == 0) "${minutes / 60}h"
         else "${minutes / 60}h ${minutes % 60}m"
 
-    private companion object {
-        const val MAX_RECOMMENDATIONS = 6
-    }
 }

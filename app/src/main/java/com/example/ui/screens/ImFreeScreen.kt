@@ -61,6 +61,10 @@ import com.example.domain.model.EnergyLevel
 import com.example.domain.model.EnvironmentType
 import com.example.domain.model.ImFreeQuery
 import com.example.domain.model.SocialPreference
+import com.example.domain.recommendation.FreeTimePlans
+import com.example.domain.recommendation.RuleBasedRecommendationEngine
+import java.util.Calendar
+import java.util.TimeZone
 import com.example.ui.components.ActivityCoverImage
 import com.example.ui.components.DemoBadge
 import com.example.ui.components.InfoPill
@@ -84,7 +88,8 @@ fun ImFreeScreen(
     onExploreSimilar: (ActivityCategory) -> Unit,
     onDetectLocation: () -> Unit,
     onOpenDayQuest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRefreshListings: () -> Unit = {}
 ) {
     val query = state.imFreeQuery
     val context = LocalContext.current
@@ -95,16 +100,20 @@ fun ImFreeScreen(
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) onDetectLocation()
     }
-    androidx.compose.runtime.LaunchedEffect(state.activities, state.joinedActivityIds, state.blockedUserIds, state.session.currentUserId) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { onRefreshListings() }
+    androidx.compose.runtime.LaunchedEffect(state.activities, state.joinedActivityIds, state.blockedUserIds, state.session.currentUserId, query) {
         onGenerateRecommendations()
     }
     val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)?.takeIf {
         it.activity.isDemo == state.session.isDemoSession && it.activity.hostId !in state.blockedUserIds &&
-            !it.activity.isCancelled && it.activity.id !in state.joinedActivityIds
+            !it.activity.isCancelled
     }
 
     val timeOptions = listOf(5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 180 to "3 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
-    val budgetOptions = listOf(0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500 PKR")
+    val budgetOptions = listOf(Int.MAX_VALUE to "Any budget", 0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500 PKR")
+    val otherEvents = RuleBasedRecommendationEngine().otherListedEvents(
+        query, state.visibleActivities, state.recommendations.map { it.activity.id }.toSet()
+    )
     val interestChoices = ActivityCategory.entries.map { it.displayName }
 
     LazyColumn(
@@ -168,7 +177,41 @@ fun ImFreeScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Time available", style = MaterialTheme.typography.titleSmall)
+                    Text("When are you free?", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = query.startAtEpochMs == null,
+                            onClick = { onUpdateQuery { it.copy(startAtEpochMs = null) } },
+                            label = { Text("Right now") }
+                        )
+                        FilterChip(
+                            selected = query.startAtEpochMs != null,
+                            onClick = {
+                                val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Karachi"))
+                                calendar.timeInMillis = query.startAtEpochMs ?: System.currentTimeMillis()
+                                android.app.DatePickerDialog(context, { _, year, month, day ->
+                                    android.app.TimePickerDialog(context, { _, hour, minute ->
+                                        calendar.set(year, month, day, hour, minute, 0)
+                                        calendar.set(Calendar.MILLISECOND, 0)
+                                        onUpdateQuery { it.copy(startAtEpochMs = calendar.timeInMillis) }
+                                    }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), false).show()
+                                }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH))
+                                    .apply { datePicker.minDate = System.currentTimeMillis() }.show()
+                            },
+                            label = { Text("Choose date & time") },
+                            modifier = Modifier.testTag("im_free_choose_time")
+                        )
+                    }
+                    val windowStart = query.startAtEpochMs ?: System.currentTimeMillis()
+                    Text(
+                        "${FreeTimePlans.formatWindow(windowStart)} – ${FreeTimePlans.formatWindow(windowStart + query.availableMinutes * 60_000L)} (PKT)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (query.startAtEpochMs?.let { it + query.availableMinutes * 60_000L <= System.currentTimeMillis() } == true) {
+                        Text("That free-time window has ended. Choose a new time.", color = MaterialTheme.colorScheme.error)
+                    }
+                    Text("How long are you free?", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -189,18 +232,6 @@ fun ImFreeScreen(
                         }
                     }
 
-                }
-            }
-        }
-        item {
-            Column(Modifier.fillMaxWidth().testTag("im_free_dayquest_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Try this now", style = MaterialTheme.typography.titleLarge)
-                Text("Personal idea · Self-reported, once a day", style = MaterialTheme.typography.bodySmall)
-                androidx.compose.runtime.key(state.session.currentUserId, state.session.isDemoSession) {
-                    FreeTimeCoachContent(state, quick = true)
-                }
-                OutlinedButton(onClick = onOpenDayQuest, modifier = Modifier.fillMaxWidth().testTag("im_free_start_dayquest")) {
-                    Text("My score & full plan")
                 }
             }
         }
@@ -258,13 +289,18 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("Current energy level?", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Energy level (optional)", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !query.matchEnergy,
+                            onClick = { onUpdateQuery { it.copy(matchEnergy = false) } },
+                            label = { Text("Any") }
+                        )
                         EnergyLevel.entries.forEach { energy ->
                             FilterChip(
-                                selected = query.energyLevel == energy,
+                                selected = query.matchEnergy && query.energyLevel == energy,
                                 onClick = {
-                                    onUpdateQuery { it.copy(energyLevel = energy) }
+                                    onUpdateQuery { it.copy(energyLevel = energy, matchEnergy = true) }
                                     onGenerateRecommendations()
                                 },
                                 label = { Text(energy.label) }
@@ -325,7 +361,7 @@ fun ImFreeScreen(
                     }
 
                     Button(
-                        onClick = onGenerateRecommendations,
+                        onClick = { onGenerateRecommendations(); onRefreshListings() },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = OutsyNavy,
@@ -356,9 +392,9 @@ fun ImFreeScreen(
                         modifier = Modifier.padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("No events match these filters", style = MaterialTheme.typography.titleMedium)
+                        Text(if (state.isLoading) "Checking listings…" else "No events fit this free-time window", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Try All Cities, a longer break or a different budget. You can still start a personal activity.",
+                            "An event must start and finish within your chosen time. Try a later start, a longer break, or clear optional filters. Related upcoming events are listed below when available.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -472,6 +508,11 @@ fun ImFreeScreen(
                             }
 
                             Text("${activity.date} · ${activity.time} · ${activity.venue}, ${activity.city}", style = MaterialTheme.typography.bodyMedium)
+                            if (activity.hostId == state.currentUser.id) {
+                                Text("You are hosting this activity.", style = MaterialTheme.typography.bodyMedium)
+                            } else if (activity.id in state.joinedActivityIds) {
+                                Text("You have already joined this activity.", style = MaterialTheme.typography.bodyMedium)
+                            }
                             Text("Check availability and travel time with the host before leaving.", style = MaterialTheme.typography.bodySmall)
 
                             // 5 Required Actions
@@ -561,6 +602,38 @@ fun ImFreeScreen(
             }
         }
 
+        if (otherEvents.isNotEmpty()) {
+            item {
+                Text("Other upcoming events", style = MaterialTheme.typography.titleLarge)
+                Text("These listings do not fit all your selected filters or time. Check their schedule and availability.", style = MaterialTheme.typography.bodySmall)
+            }
+            items(otherEvents.size) { index ->
+                val event = otherEvents[index]
+                Card(Modifier.fillMaxWidth(), onClick = { onTryActivity(event.id) }) {
+                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ActivityCoverImage(event.imageUrl, event.category, event.title, Modifier.size(76.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(event.title, style = MaterialTheme.typography.titleMedium)
+                            Text("${event.date} · ${event.time} · ${event.durationLabel}", style = MaterialTheme.typography.bodySmall)
+                            Text("${event.city} · ${event.costLabel} · ${if (event.spotsLeft == 0) "Full" else "${event.spotsLeft} spots"}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(Modifier.fillMaxWidth().testTag("im_free_dayquest_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Try this now", style = MaterialTheme.typography.titleLarge)
+                Text("Personal idea · Self-reported, once a day", style = MaterialTheme.typography.bodySmall)
+                androidx.compose.runtime.key(state.session.currentUserId, state.session.isDemoSession) {
+                    FreeTimeCoachContent(state, quick = true)
+                }
+                OutlinedButton(onClick = onOpenDayQuest, modifier = Modifier.fillMaxWidth().testTag("im_free_start_dayquest")) {
+                    Text("My score & full plan")
+                }
+            }
+        }
         item {
             val ideas = com.example.domain.recommendation.FreeTimePlans.ideas(query)
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),

@@ -60,6 +60,18 @@ object FreeTimePlans {
         val start = start(eventDay(activity), activity.time) ?: return false
         return start >= now && start + activity.durationMinutes * 60_000L <= now + availableMinutes * 60_000L
     }
+    /** A complete event must start and finish inside the selected free-time window. */
+    fun fitsSelectedWindow(activity: OutsyActivity, query: ImFreeQuery, now: Long = System.currentTimeMillis()): Boolean {
+        val windowStart = query.startAtEpochMs ?: now
+        if (query.availableMinutes <= 0 || activity.durationMinutes <= 0) return false
+        val eventStart = start(eventDay(activity), activity.time) ?: return false
+        return eventStart >= maxOf(windowStart, now) &&
+            eventStart + activity.durationMinutes * 60_000L <= windowStart + query.availableMinutes * 60_000L
+    }
+
+    fun formatWindow(epoch: Long): String =
+        SimpleDateFormat("EEE, d MMM · h:mm a", Locale.US).apply { timeZone = zone }.format(epoch)
+
     fun ideas(query: ImFreeQuery): List<FreeTimeIdea> {
         if (query.availableMinutes < 15 || query.maxBudgetPkr < 0) return emptyList()
         val minutes = query.availableMinutes.coerceAtMost(60)

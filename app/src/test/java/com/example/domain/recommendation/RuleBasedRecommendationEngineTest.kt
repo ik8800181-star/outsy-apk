@@ -104,6 +104,44 @@ class RuleBasedRecommendationEngineTest {
         assertTrue(results.isEmpty())
     }
 
+    @Test
+    fun scheduledSearchMatchesRealCricketAndFootballWithoutHiddenDefaultFilters() {
+        val now = FreeTimePlans.start("2030-05-10", "10:00 AM")!!
+        val start = FreeTimePlans.start("2030-05-10", "3:00 PM")!!
+        val query = ImFreeQuery.eventSearchDefaults().copy(
+            availableMinutes = 120,
+            startAtEpochMs = start,
+            selectedInterests = setOf("Cricket"),
+            city = "Lahore"
+        )
+        val cricket = activity("cricket", ActivityCategory.CRICKET, "Tape-ball practice",
+            duration = 60, energy = EnergyLevel.HIGH, cost = 800, solo = false)
+            .copy(date = "2030-05-10", time = "3:30 PM", isOutdoor = true)
+        val football = cricket.copy(id = "football", category = ActivityCategory.FOOTBALL, title = "Football match")
+        val later = cricket.copy(id = "later", time = "6:00 PM")
+        val finishesLate = cricket.copy(id = "long", time = "4:30 PM")
+        val previous = cricket.copy(id = "past", time = "9:00 AM")
+        val otherCity = cricket.copy(id = "other-city", city = "Karachi")
+        val full = cricket.copy(id = "full", currentParticipants = cricket.maxParticipants)
+        val cancelled = cricket.copy(id = "cancelled", isCancelled = true)
+        val listings = listOf(cricket, football, later, finishesLate, previous, otherCity, full, cancelled)
+
+        assertEquals(listOf("cricket"), engine.rankForWindow(query, listings, now).map { it.activity.id })
+        assertEquals(listOf("football"), engine.rankForWindow(query.copy(selectedInterests = setOf("Football")), listings, now).map { it.activity.id })
+        assertEquals(setOf("later", "long", "full"), engine.otherListedEvents(query, listings, setOf("cricket"), now).map { it.id }.toSet())
+        assertTrue(engine.rankForWindow(query.copy(startAtEpochMs = null), listings, now).isEmpty())
+    }
+
+    @Test
+    fun eventMustFitExactlyAndCannotAlreadyHaveStarted() {
+        val start = FreeTimePlans.start("2030-05-10", "3:00 PM")!!
+        val query = ImFreeQuery.eventSearchDefaults().copy(availableMinutes = 60, startAtEpochMs = start)
+        val event = activity("boundary", duration = 60).copy(date = "2030-05-10", time = "15:00")
+        assertTrue(FreeTimePlans.fitsSelectedWindow(event, query, start))
+        assertTrue(!FreeTimePlans.fitsSelectedWindow(event, query, start + 1))
+        assertTrue(!FreeTimePlans.fitsSelectedWindow(event.copy(time = "15:01"), query, start))
+    }
+
     private fun activity(
         id: String,
         category: ActivityCategory = ActivityCategory.SKETCHING,

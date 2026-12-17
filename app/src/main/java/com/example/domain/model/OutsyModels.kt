@@ -187,8 +187,20 @@ data class ImFreeQuery(
     val socialPreference: SocialPreference = SocialPreference.SOCIAL,
     val environmentType: EnvironmentType = EnvironmentType.OUTDOOR,
     val selectedInterests: Set<String> = emptySet(),
-    val city: String = "All Cities"
-)
+    val city: String = "All Cities",
+    // null means the current time; a scheduled search stores an explicit local start instant.
+    val startAtEpochMs: Long? = null,
+    val matchEnergy: Boolean = true
+) {
+    companion object {
+        fun eventSearchDefaults() = ImFreeQuery(
+            maxBudgetPkr = Int.MAX_VALUE,
+            socialPreference = SocialPreference.EITHER,
+            environmentType = EnvironmentType.EITHER,
+            matchEnergy = false
+        )
+    }
+}
 
 data class ActivityRecommendation(
     val activity: OutsyActivity,

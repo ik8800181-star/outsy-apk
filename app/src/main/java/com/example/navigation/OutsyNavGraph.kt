@@ -218,6 +218,7 @@ fun OutsyApp(
                     state = state,
                     onUpdateQuery = viewModel::updateImFreeQuery,
                     onGenerateRecommendations = viewModel::generateRecommendations,
+                    onRefreshListings = viewModel::refreshListings,
                     onNextRecommendation = viewModel::nextRecommendation,
                     onTryActivity = { id ->
                         val existing = state.visibleActivities.firstOrNull { it.id == id }

@@ -70,7 +70,7 @@ data class OutsyUiState(
     val notifications: List<OutsyNotification> = emptyList(),
     val blockedUsers: List<BlockedUserEntity> = emptyList(),
     val discoverFilter: DiscoverFilter = DiscoverFilter(),
-    val imFreeQuery: ImFreeQuery = ImFreeQuery(),
+    val imFreeQuery: ImFreeQuery = ImFreeQuery.eventSearchDefaults(),
     val recommendations: List<ActivityRecommendation> = emptyList(),
     val activeRecommendationIndex: Int = 0,
     val authError: String? = null,
@@ -138,7 +138,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
     private data class LocalUiHolders(
         val isLoading: Boolean = false,
         val discoverFilter: DiscoverFilter = DiscoverFilter(),
-        val imFreeQuery: ImFreeQuery = ImFreeQuery(),
+        val imFreeQuery: ImFreeQuery = ImFreeQuery.eventSearchDefaults(),
         val recommendations: List<ActivityRecommendation> = emptyList(),
         val activeRecommendationIndex: Int = 0,
         val authError: String? = null,
@@ -246,7 +246,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             if (repository.sessionPrefs.first().isDemoSession) repository.ensureDemoDataSeeded()
             if (repository.sessionPrefs.first().isLoggedIn) {
                 repository.syncFromSupabase()
-                useProfileCity()
+
                 _dayQuestState.value = repository.loadDayQuestState()
             }
             generateRecommendations()
@@ -413,7 +413,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.signIn(email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
-                    useProfileCity()
+
                     refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
@@ -439,7 +439,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repository.register(name, username, PlaceSearch.clean(city), email.trim(), password)) {
                 is AuthResult.Success -> {
                     repository.syncFromSupabase()
-                    useProfileCity()
+
                     refreshDayQuestState()
                     generateRecommendations()
                     _localState.update {
@@ -505,11 +505,6 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         _localState.update { it.copy(discoverFilter = DiscoverFilter()) }
     }
 
-    private suspend fun useProfileCity() {
-        val prefs = repository.sessionPrefs.first()
-        if (!prefs.isDemoSession) updateImFreeQuery { it.copy(city = prefs.selectedCity.ifBlank { PlaceSearch.ALL }) }
-    }
-
     fun updateImFreeQuery(transform: (ImFreeQuery) -> ImFreeQuery) {
         _localState.update { it.copy(imFreeQuery = transform(it.imFreeQuery), recommendations = emptyList(), activeRecommendationIndex = 0) }
     }
@@ -518,11 +513,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val query = _localState.value.imFreeQuery
             val snapshot = uiState.value
-            val pool = snapshot.visibleActivities.filter {
-                it.id !in snapshot.joinedActivityIds && it.hostId != snapshot.currentUser.id &&
-                    (it.isDemo || com.example.domain.recommendation.FreeTimePlans.fitsWindow(it, query.availableMinutes))
-            }
-            val recs = recommendationProvider.recommend(query, pool)
+            val recs = recommendationProvider.rankForWindow(query, snapshot.visibleActivities)
             _localState.update {
                 if (it.imFreeQuery == query) it.copy(recommendations = recs, activeRecommendationIndex = 0) else it
             }
@@ -534,7 +525,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             if (state.recommendations.isEmpty()) state
             else state.copy(
                 activeRecommendationIndex = if (state.recommendations.size == 1) 0 else
-                    (state.activeRecommendationIndex + kotlin.random.Random.nextInt(1, state.recommendations.size)) % state.recommendations.size
+                    (state.activeRecommendationIndex + 1) % state.recommendations.size
             )
         }
     }
