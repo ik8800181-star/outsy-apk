@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.data.local.DemoSeedData
@@ -65,9 +67,13 @@ class OutsyRecommendationAndJourneyTest {
         // Step 2: Verify Home screen & open I'm Free tab
         composeRule.onNodeWithTag("tab_im_free").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("im_free_generate_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_generate_button"))
+        composeRule.onNodeWithTag("im_free_generate_button").assertIsDisplayed().performClick()
         composeRule.waitUntil(timeoutMillis = 30_000) {
-            composeRule.onAllNodesWithTag("im_free_result_card").fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_result_card"))
+                true
+            }.getOrDefault(false)
         }
         composeRule.onNodeWithTag("im_free_result_card").assertIsDisplayed()
 
