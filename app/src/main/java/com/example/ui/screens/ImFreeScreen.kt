@@ -609,7 +609,7 @@ fun ImFreeScreen(
             }
             items(otherEvents.size) { index ->
                 val event = otherEvents[index]
-                Card(Modifier.fillMaxWidth(), onClick = { onTryActivity(event.id) }) {
+                Card(onClick = { onTryActivity(event.id) }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         ActivityCoverImage(event.imageUrl, event.category, event.title, Modifier.size(76.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
