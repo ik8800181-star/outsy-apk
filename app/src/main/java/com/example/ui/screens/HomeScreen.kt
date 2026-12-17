@@ -85,7 +85,7 @@ fun HomeScreen(
     val upcoming = active.take(4)
 
     LazyColumn(
-        modifier = modifier
+        modifier = modifier.testTag("home_list")
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),

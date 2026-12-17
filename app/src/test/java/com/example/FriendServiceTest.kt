@@ -3,7 +3,6 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.CoachHistory
-import com.example.data.local.DemoSeedData
 import com.example.data.remote.FriendService
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -17,7 +16,7 @@ import org.robolectric.annotation.Config
 class FriendServiceTest {
     @Test fun scoresAreSearchableButChatRequiresAnAcceptedRequest() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val a = DemoSeedData.demoCurrentUser.id
+        val a = "host_zain"
         val b = "host_hamza"
         val alice = FriendService(context, true, a)
         val bob = FriendService(context, true, b)

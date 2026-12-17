@@ -1,6 +1,7 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -100,6 +101,7 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.onNodeWithTag("tab_day_quest").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Daily coach").assertIsDisplayed()
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithText("0 points").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("coach_generate").performScrollTo().assertIsDisplayed()
 
         // Continue the same demo session. DataStore survives Activity recreation.
@@ -122,7 +124,19 @@ class OutsyRecommendationAndJourneyTest {
             composeRule.onAllNodesWithText("Completed today  ·  +10 points").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("tab_day_quest").performClick()
-        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithText("10 points").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText("10 points").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("coach_score").performScrollTo().assertIsDisplayed()
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithText("Push-up practice +10", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("coach_score").assertTextEquals("10 points")
+        composeRule.onNodeWithTag("tab_home").performClick()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_friends"))
+        composeRule.onNodeWithTag("home_friends").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("as_host_hamza").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithText("@ayaan_outsy").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("as_host_hamza").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithText("@hamza_k").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("friends_list").performScrollToNode(hasTestTag("score_demo_user_me"))
+        composeRule.onNodeWithTag("score_demo_user_me").assertTextEquals("10 pts")
     }
 }
