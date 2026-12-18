@@ -82,3 +82,5 @@ Last updated: 2026-12-17
 - See `OWNER_TASKS.md` for the owner-only setup and access tasks.
 
 - 1. Preserve merged city, artwork and planner baseline — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 2. Five labelled tabs and DayQuest through the planner — source committed. See CI for verification. Live deployment and device checks pending.

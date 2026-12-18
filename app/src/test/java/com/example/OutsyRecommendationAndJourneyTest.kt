@@ -98,7 +98,9 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.onNodeWithTag("profile_edit_button").assertIsDisplayed()
 
         // Step 6: The daily coach is reachable from the DayQuest tab.
-        composeRule.onNodeWithTag("tab_day_quest").performClick()
+        composeRule.onNodeWithTag("tab_im_free").performClick()
+        composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_start_dayquest"))
+        composeRule.onNodeWithTag("im_free_start_dayquest").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Daily coach").assertIsDisplayed()
         composeRule.waitUntil(15_000) { composeRule.onAllNodesWithText("0 points").fetchSemanticsNodes().isNotEmpty() }
@@ -123,7 +125,9 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithText("Completed today  ·  +10 points").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("tab_day_quest").performClick()
+        composeRule.onNodeWithTag("tab_im_free").performClick()
+        composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_start_dayquest"))
+        composeRule.onNodeWithTag("im_free_start_dayquest").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("coach_score").performScrollTo().assertIsDisplayed()
         composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithText("Push-up practice +10", substring = true).fetchSemanticsNodes().isNotEmpty()

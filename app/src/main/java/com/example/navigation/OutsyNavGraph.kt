@@ -92,7 +92,6 @@ private val bottomTabs = listOf(
     BottomTab(OutsyRoutes.IM_FREE, "I'm Free", Icons.Rounded.AutoAwesome, Icons.Rounded.AutoAwesome, "tab_im_free"),
     BottomTab(OutsyRoutes.CREATE, "Create", Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, "tab_create"),
     BottomTab(OutsyRoutes.PROFILE, "Profile", Icons.Filled.Person, Icons.Outlined.Person, "tab_profile"),
-    BottomTab(OutsyRoutes.DAY_QUEST, "DayQuest", Icons.Filled.School, Icons.Outlined.School, "tab_day_quest")
 )
 
 @Composable
@@ -130,7 +129,7 @@ fun OutsyApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     // The home tab is the start destination; render it while NavHost restores its first entry.
     val currentRoute = backStackEntry?.destination?.route ?: OutsyRoutes.HOME
-    val showBottomBar = currentRoute in bottomTabs.map { it.route }
+    val showBottomBar = currentRoute == OutsyRoutes.DAY_QUEST || currentRoute in bottomTabs.map { it.route }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -142,7 +141,7 @@ fun OutsyApp(
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     bottomTabs.forEach { tab ->
-                        val selected = currentRoute == tab.route
+                        val selected = currentRoute == tab.route || (currentRoute == OutsyRoutes.DAY_QUEST && tab.route == OutsyRoutes.IM_FREE)
                         NavigationBarItem(
                             selected = selected,
                             alwaysShowLabel = true,
@@ -238,7 +237,7 @@ fun OutsyApp(
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     },
                     onDetectLocation = { viewModel.detectCityFromLocation(true) },
-                    onOpenDayQuest = { navigateTab(navController, OutsyRoutes.DAY_QUEST) }
+                    onOpenDayQuest = { navController.navigate(OutsyRoutes.DAY_QUEST) }
                 )
             }
 
