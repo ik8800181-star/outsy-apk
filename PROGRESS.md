@@ -94,3 +94,5 @@ Last updated: 2026-12-17
 - 6. Three-step hosting with deliberate category, solo and approval choices — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 7. Move joining up, allow withdrawal and stage transactional attendance function — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 8. Separate profile settings, surface points and clear unauthorized sessions — source committed. See CI for verification. Live deployment and device checks pending.

@@ -107,7 +107,7 @@ fun AuthScreen(
                             .forEach { Image(painterResource(it), null, Modifier.size(34.dp)) }
                     }
                     Text("Make your free time count", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    Text("Find a game, host a meetup or pick a quick activity for yourself.",
+                    Text("Choose a free hour, find a game or invite people to your own meetup.",
                         style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.84f))
                 }
             }

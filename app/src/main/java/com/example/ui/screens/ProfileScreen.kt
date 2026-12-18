@@ -93,6 +93,8 @@ fun ProfileScreen(
     onUnblockUser: (String) -> Unit,
     onSubmitFeedback: (Int, String) -> Unit,
     onLogout: () -> Unit,
+    onFriends: () -> Unit = {},
+    onPoints: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var settings by remember { mutableStateOf(false) }
@@ -119,6 +121,7 @@ fun ProfileScreen(
         }
     }
 
+    androidx.activity.compose.BackHandler(enabled = settings) { settings = false }
     val tabActivities: List<OutsyActivity> = when (selectedTab) {
         0 -> state.joinedActivities
         1 -> state.hostedActivities
@@ -134,6 +137,7 @@ fun ProfileScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (!settings) {
         // Profile Header Card
         item {
             Card(
@@ -221,8 +225,16 @@ fun ProfileScreen(
             }
         }
 
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = onPoints) { Text("My points") }
+                if (state.session.isDemoSession || com.example.BuildConfig.OUTSY_SOCIAL)
+                    androidx.compose.material3.OutlinedButton(onClick = onFriends) { Text("Friends") }
+            }
+        }
+        }
         // Settings & Safety Quick Panel
-        item { androidx.compose.material3.TextButton(onClick = { settings = !settings }) { Text(if (settings) "Hide settings" else "Settings & privacy") } }
+        item { androidx.compose.material3.TextButton(onClick = { settings = !settings }) { Text(if (settings) "Back to profile" else "Settings & privacy") } }
         if (settings) {
         item {
             Card(
@@ -350,6 +362,7 @@ fun ProfileScreen(
         }
 
         }
+        if (!settings) {
         // Activities Tabs
         item {
             androidx.compose.material3.ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
@@ -393,6 +406,7 @@ fun ProfileScreen(
             }
         }
 
+        }
         item { Spacer(Modifier.height(16.dp)) }
     }
 

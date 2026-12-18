@@ -299,6 +299,8 @@ fun OutsyApp(
                     onToggleShareLocation = viewModel::toggleShareLocation,
                     onUnblockUser = viewModel::unblockUser,
                     onSubmitFeedback = viewModel::submitFeedback,
+                    onFriends = { navController.navigate(OutsyRoutes.FRIENDS) },
+                    onPoints = { navController.navigate(OutsyRoutes.DAY_QUEST) },
                     onLogout = viewModel::logout
                 )
             }

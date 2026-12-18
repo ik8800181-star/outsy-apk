@@ -222,7 +222,12 @@ class OutsyRepository(
                     dao.clearSavedActivities()
                     saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
                 }
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                if (error is io.appwrite.exceptions.AppwriteException && error.code == 401 &&
+                    prefs.sessionPrefs.first().currentUserId == session.currentUserId) {
+                    prefs.clearSession()
+                    db.clearAllTables()
+                }
                 if (strict) throw IllegalStateException("Could not synchronize your account.")
             }
             return@withContext
