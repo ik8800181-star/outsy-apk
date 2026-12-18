@@ -610,7 +610,14 @@ class OutsyRepository(
         )
     }
 
-        suspend fun leaveActivity(activity: OutsyActivity, userId: String) = withContext(Dispatchers.IO) {
+        suspend fun withdraw(request: JoinRequest) {
+        val session = prefs.sessionPrefs.first()
+        check(request.requesterId == session.currentUserId && request.status == JoinRequestStatus.PENDING)
+        if (!session.isDemoSession) appwriteData.withdraw(request.id)
+        dao.withdraw(request.id)
+    }
+
+    suspend fun leaveActivity(activity: OutsyActivity, userId: String) = withContext(Dispatchers.IO) {
         require(userId != activity.hostId) { "The host cannot leave their own activity." }
         val members = dao.observeMembers().first()
         if (members.none { it.activityId == activity.id && it.userId == userId }) return@withContext

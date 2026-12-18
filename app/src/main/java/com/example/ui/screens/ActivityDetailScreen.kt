@@ -80,6 +80,7 @@ fun ActivityDetailScreen(
     onBack: () -> Unit,
     onToggleSave: (String) -> Unit,
     onJoinInstant: (OutsyActivity) -> Unit,
+    onWithdraw: (com.example.domain.model.JoinRequest) -> Unit,
     onRequestJoin: (OutsyActivity, String) -> Unit,
     onLeaveActivity: (OutsyActivity) -> Unit,
     onOpenManage: (String) -> Unit,
@@ -294,6 +295,84 @@ fun ActivityDetailScreen(
                     }
                 }
 
+                // Action Buttons
+                if (isHost) {
+                    Button(
+                        onClick = { onOpenManage(activity.id) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = OutsyNavy,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("detail_manage_button")
+                    ) {
+                        Icon(Icons.Filled.ManageAccounts, contentDescription = null, tint = OutsyLime)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Manage activity", fontWeight = FontWeight.Bold)
+                    }
+                } else if (!activity.isCancelled) {
+                    if (isJoined) {
+                        OutlinedButton(
+                            onClick = { confirmLeave = true },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("detail_leave_button")
+                        ) {
+                            Text("Leave Activity", color = OutsyCoral, fontWeight = FontWeight.Bold)
+                        }
+                    } else if (hasPendingRequest) {
+                        OutlinedButton(
+                            onClick = { state.joinRequests.firstOrNull { it.activityId == activity.id && it.requesterId == state.currentUser.id && it.status == com.example.domain.model.JoinRequestStatus.PENDING }?.let(onWithdraw) },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                        ) {
+                            Text("Withdraw pending request")
+                        }
+                    } else if (com.example.domain.recommendation.FreeTimePlans.past(activity)) {
+                        Text("This activity has ended.")
+                    } else if (activity.spotsLeft == 0) {
+                        Text("All places are taken.", style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        val approval = activity.description.startsWith("[Host approval] ")
+                        Text(if (approval) "Host approval required" else "Join instantly or ask the host first.",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (!approval) Button(
+                                onClick = { onJoinInstant(activity) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = OutsyLime,
+                                    contentColor = OutsyNavyDeep
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag("detail_join_button")
+                            ) {
+                                Text("Join Activity", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { showJoinRequestDialog = true },
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                            ) {
+                                Text("Send Request")
+                            }
+                        }
+                    }
+                }
                 // Host card
                 Card(
                     modifier = Modifier
@@ -409,84 +488,7 @@ fun ActivityDetailScreen(
                     }
                 }
 
-                // Action Buttons
-                if (isHost) {
-                    Button(
-                        onClick = { onOpenManage(activity.id) },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = OutsyNavy,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("detail_manage_button")
-                    ) {
-                        Icon(Icons.Filled.ManageAccounts, contentDescription = null, tint = OutsyLime)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Manage activity", fontWeight = FontWeight.Bold)
-                    }
-                } else if (!activity.isCancelled) {
-                    if (isJoined) {
-                        OutlinedButton(
-                            onClick = { confirmLeave = true },
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("detail_leave_button")
-                        ) {
-                            Text("Leave Activity", color = OutsyCoral, fontWeight = FontWeight.Bold)
-                        }
-                    } else if (hasPendingRequest) {
-                        OutlinedButton(
-                            onClick = {},
-                            enabled = false,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                        ) {
-                            Text("Waiting for host approval")
-                        }
-                    } else if (com.example.domain.recommendation.FreeTimePlans.past(activity)) {
-                        Text("This activity has ended.")
-                    } else if (activity.spotsLeft == 0) {
-                        Text("All places are taken.", style = MaterialTheme.typography.titleMedium)
-                    } else {
-                        Text("Join now to take a place, or send a request for the host to review.",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Button(
-                                onClick = { onJoinInstant(activity) },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = OutsyLime,
-                                    contentColor = OutsyNavyDeep
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp)
-                                    .testTag("detail_join_button")
-                            ) {
-                                Text("Join Activity", fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = { showJoinRequestDialog = true },
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp)
-                            ) {
-                                Text("Send Request")
-                            }
-                        }
-                    }
-                }
+
             }
         }
     }

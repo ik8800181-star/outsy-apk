@@ -194,6 +194,8 @@ interface OutsyDao {
 
     @Query("DELETE FROM join_requests")
     suspend fun clearJoinRequests()
+    @Query("DELETE FROM join_requests WHERE id = :id")
+    suspend fun withdraw(id: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertJoinRequests(items: List<JoinRequestEntity>)

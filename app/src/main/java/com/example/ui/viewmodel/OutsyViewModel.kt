@@ -566,6 +566,14 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun withdraw(request: JoinRequest) {
+        viewModelScope.launch {
+            val message = try { repository.withdraw(request); "Request withdrawn" }
+                catch (_: Exception) { "Could not withdraw. Refresh and check the request." }
+            _localState.update { it.copy(statusMessage = message) }
+        }
+    }
+
     fun leaveActivity(activity: OutsyActivity) {
         viewModelScope.launch {
             try {

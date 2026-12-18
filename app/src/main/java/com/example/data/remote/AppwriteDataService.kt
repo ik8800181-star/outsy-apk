@@ -362,6 +362,12 @@ class AppwriteDataService {
         )
     }
 
+    suspend fun withdraw(id: String) {
+        val row = db.getRow(DATABASE_ID, JOIN_REQUESTS, id)
+        check(row.data["requesterId"] == AppwriteClientProvider.account.get().id && row.data["status"] == "PENDING")
+        db.deleteRow(DATABASE_ID, JOIN_REQUESTS, id)
+    }
+
     suspend fun updateJoinRequest(requestId: String, status: JoinRequestStatus) {
         db.updateRow(
             DATABASE_ID, JOIN_REQUESTS, requestId,

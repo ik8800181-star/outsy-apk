@@ -315,6 +315,7 @@ fun OutsyApp(
                     onBack = { navController.popBackStack() },
                     onToggleSave = viewModel::toggleSaveActivity,
                     onJoinInstant = viewModel::joinActivityInstant,
+                    onWithdraw = viewModel::withdraw,
                     onRequestJoin = viewModel::requestToJoin,
                     onLeaveActivity = viewModel::leaveActivity,
                     onOpenManage = { id -> navController.navigate(OutsyRoutes.manageActivity(id)) },
