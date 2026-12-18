@@ -1,4 +1,4 @@
-# Outsy release/v1 progress
+# Pakistan release track\n\nBoth requested source branches and release/v1 are ancestors of the tested planner build de93cbe. Preserving all three histories.\n# Outsy release/v1 progress
 
 Last updated: 2026-12-17
 
@@ -80,3 +80,5 @@ Last updated: 2026-12-17
 - Appwrite staging project/schema/permissions and function deployment require owner access.
 - Two-user, GPS, image upload, offline, and physical-device verification remain outstanding.
 - See `OWNER_TASKS.md` for the owner-only setup and access tasks.
+
+- 1. Preserve merged city, artwork and planner baseline — source committed. See CI for verification. Live deployment and device checks pending.
