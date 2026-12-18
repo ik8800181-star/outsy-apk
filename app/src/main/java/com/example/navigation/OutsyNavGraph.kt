@@ -249,7 +249,7 @@ fun OutsyApp(
                 CreateActivityScreen(
                     defaultCity = state.currentUser.city,
                     publishing = state.isLoading,
-                    onPublish = { existingId, title, cat, desc, date, time, city, venue, maxP, skill, cost, dur, energy, outdoor, imageUri ->
+                    onPublish = { existingId, title, cat, desc, date, time, city, venue, maxP, skill, cost, dur, energy, outdoor, solo, imageUri ->
                         viewModel.publishActivity(
                             existingId = existingId,
                             title = title,
@@ -264,7 +264,7 @@ fun OutsyApp(
                             estimatedCostPkr = cost,
                             durationMinutes = dur,
                             energyLevel = energy,
-                            isOutdoor = outdoor,
+                            isOutdoor = outdoor, soloFriendly = solo,
                             imageUri = imageUri,
                             onSaved = { id ->
                                 if (navController.currentBackStackEntry == createEntry) {
@@ -361,7 +361,7 @@ fun OutsyApp(
                     publishing = state.isLoading,
                     editingActivity = activity,
                     onBack = { navController.popBackStack() },
-                    onPublish = { existingId, title, cat, desc, date, time, city, venue, maxP, skill, cost, dur, energy, outdoor, imageUri ->
+                    onPublish = { existingId, title, cat, desc, date, time, city, venue, maxP, skill, cost, dur, energy, outdoor, solo, imageUri ->
                         viewModel.publishActivity(
                             existingId = existingId,
                             title = title,
@@ -376,7 +376,7 @@ fun OutsyApp(
                             estimatedCostPkr = cost,
                             durationMinutes = dur,
                             energyLevel = energy,
-                            isOutdoor = outdoor,
+                            isOutdoor = outdoor, soloFriendly = solo,
                             imageUri = imageUri,
                             onSaved = { if (navController.currentBackStackEntry == entry) navController.popBackStack() }
                         )

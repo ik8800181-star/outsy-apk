@@ -90,3 +90,5 @@ Last updated: 2026-12-17
 - 4. Include round-trip travel and clarify planner matches — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 5. Stage Discover filters and link venues to Maps — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 6. Three-step hosting with deliberate category, solo and approval choices — source committed. See CI for verification. Live deployment and device checks pending.

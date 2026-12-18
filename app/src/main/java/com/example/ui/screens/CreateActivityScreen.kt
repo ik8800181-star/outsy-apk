@@ -91,6 +91,7 @@ fun CreateActivityScreen(
         durationMinutes: Int,
         energyLevel: EnergyLevel,
         isOutdoor: Boolean,
+        soloFriendly: Boolean,
         imageUri: Uri?
     ) -> Unit,
     modifier: Modifier = Modifier
@@ -103,7 +104,7 @@ fun CreateActivityScreen(
         mutableStateOf(editingActivity?.category ?: ActivityCategory.CRICKET)
     }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
-    var description by remember(editingActivity) { mutableStateOf(editingActivity?.description ?: "") }
+    var description by remember(editingActivity) { mutableStateOf(editingActivity?.description?.removePrefix("[Host approval] ") ?: "") }
     var date by remember(editingActivity) { mutableStateOf(editingActivity?.let { FreeTimePlans.eventDay(it) } ?: FreeTimePlans.day()) }
     var time by remember(editingActivity) { mutableStateOf(editingActivity?.time ?: "") }
     var city by remember(editingActivity, defaultCity) {
@@ -136,7 +137,14 @@ fun CreateActivityScreen(
         if (uri != null) pickedImageUri = uri
     }
 
-    LazyColumn(
+    var step by remember { mutableStateOf(1) }
+    var chosen by remember { mutableStateOf(editingActivity != null) }
+    var solo by remember { mutableStateOf(editingActivity?.isSoloFriendly ?: false) }
+    var approval by remember { mutableStateOf(editingActivity?.description?.startsWith("[Host approval] ") == true) }
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(step) { scroll.scrollToItem(0) }
+    androidx.activity.compose.BackHandler(enabled = step > 1) { step-- }
+    LazyColumn(state = scroll,
         modifier = modifier
             .testTag("create_list")
             .fillMaxSize()
@@ -168,42 +176,8 @@ fun CreateActivityScreen(
             }
         }
 
-        // Photo Picker Card
-        item {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }
-                    .testTag("create_pick_image_button"),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    com.example.ui.components.ActivityCoverImage(
-                        imageUrl = pickedImageUri?.toString() ?: editingActivity?.imageUrl,
-                        category = selectedCategory, contentDescription = selectedCategory.displayName + " cover",
-                        modifier = Modifier.fillMaxSize(), artworkModifier = Modifier.padding(bottom = 26.dp)
-                    )
-                    Surface(Modifier.align(Alignment.BottomCenter).padding(6.dp), shape = RoundedCornerShape(14.dp),
-                        color = OutsyNavyDeep) {
-                        Text(if (pickedImageUri != null || editingActivity?.imageUrl != null) "Change photo" else "Add a photo · optional",
-                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White,
-                            style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-            if (pickedImageUri != null) {
-                androidx.compose.material3.TextButton(onClick = { pickedImageUri = null }) { Text("Undo photo selection") }
-            }
-        }
-
+        item { Text("Step $step of 3 · " + listOf("What & when","Place & photo","Capacity & joining")[step-1], style = MaterialTheme.typography.titleLarge) }
+        if (step == 1) {
         item {
             OutlinedTextField(
                 value = title,
@@ -223,7 +197,7 @@ fun CreateActivityScreen(
                 onExpandedChange = { categoryMenuExpanded = !categoryMenuExpanded }
             ) {
                 OutlinedTextField(
-                    value = "${selectedCategory.displayName} (${selectedCategory.group.label})",
+                    value = if (!chosen) "Choose category" else "${selectedCategory.displayName} (${selectedCategory.group.label})",
                     onValueChange = {},
                     readOnly = true,
                     label = { Text("Category *") },
@@ -243,7 +217,7 @@ fun CreateActivityScreen(
                             leadingIcon = { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.example.ui.components.drawableForCategory(cat)), null, Modifier.size(32.dp)) },
                             text = { Text(cat.displayName) },
                             onClick = {
-                                selectedCategory = cat
+                                chosen = true; selectedCategory = cat
                                 categoryMenuExpanded = false
                             }
                         )
@@ -298,50 +272,6 @@ fun CreateActivityScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = city,
-                    onValueChange = { city = it; validationError = null },
-                    label = { Text("City *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("create_city_input")
-                )
-                OutlinedTextField(
-                    value = venue,
-                    onValueChange = { venue = it; validationError = null },
-                    label = { Text("Venue / Spot *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("create_venue_input")
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = maxParticipantsText,
-                    onValueChange = { maxParticipantsText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Capacity incl. host") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = budgetText,
-                    onValueChange = { budgetText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Cost (PKR)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Skill Level", style = MaterialTheme.typography.titleSmall)
                 FlowRow(
@@ -384,6 +314,66 @@ fun CreateActivityScreen(
             }
         }
 
+        } else if (step == 2) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = city,
+                    onValueChange = { city = it; validationError = null },
+                    label = { Text("City *") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("create_city_input")
+                )
+                OutlinedTextField(
+                    value = venue,
+                    onValueChange = { venue = it; validationError = null },
+                    label = { Text("Venue / Spot *") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("create_venue_input")
+                )
+            }
+        }
+
+        // Photo Picker Card
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                    .testTag("create_pick_image_button"),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    com.example.ui.components.ActivityCoverImage(
+                        imageUrl = pickedImageUri?.toString() ?: editingActivity?.imageUrl,
+                        category = selectedCategory, contentDescription = selectedCategory.displayName + " cover",
+                        modifier = Modifier.fillMaxSize(), artworkModifier = Modifier.padding(bottom = 26.dp)
+                    )
+                    Surface(Modifier.align(Alignment.BottomCenter).padding(6.dp), shape = RoundedCornerShape(14.dp),
+                        color = OutsyNavyDeep) {
+                        Text(if (pickedImageUri != null || editingActivity?.imageUrl != null) "Change photo" else "Add a photo · optional",
+                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White,
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            if (pickedImageUri != null) {
+                androidx.compose.material3.TextButton(onClick = { pickedImageUri = null }) { Text("Undo photo selection") }
+            }
+        }
+
         item {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -416,6 +406,39 @@ fun CreateActivityScreen(
             }
         }
 
+        } else {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = maxParticipantsText,
+                    onValueChange = { maxParticipantsText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Capacity incl. host") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = budgetText,
+                    onValueChange = { budgetText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Cost (PKR)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            Column {
+                Text("Can someone come alone?")
+                Switch(checked = solo, onCheckedChange = { solo = it })
+                Text("Request host approval")
+                Switch(checked = approval, onCheckedChange = { approval = it })
+                Text("Approval is enforced by this app version. Older clients may still allow instant joining.")
+                Text("$title · $date · $time\n$venue, $city · $durationMinutes min")
+            }
+        }
+        }
         if (!validationError.isNullOrBlank()) {
             item {
                 Surface(
@@ -432,6 +455,18 @@ fun CreateActivityScreen(
             }
         }
 
+        if (step > 1) item { androidx.compose.material3.TextButton(onClick = { step--; validationError = null }) { Text("Previous") } }
+        if (step < 3) item {
+            Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                validationError = when {
+                    step == 1 && (!chosen || title.isBlank() || description.isBlank()) -> "Choose a category and enter a name and description."
+                    step == 1 && (FreeTimePlans.start(date,time) ?: 0L) <= System.currentTimeMillis() -> "Choose a future start."
+                    step == 2 && (city.isBlank() || venue.isBlank()) -> "Enter the city and venue."
+                    else -> null
+                }
+                if (validationError == null) step++
+            }) { Text("Continue") }
+        } else {
         item {
             Button(
                 enabled = !publishing,
@@ -463,7 +498,7 @@ fun CreateActivityScreen(
                         editingActivity?.id,
                         title,
                         selectedCategory,
-                        description,
+                        (if (approval) "[Host approval] " else "") + description,
                         date,
                         time,
                         city,
@@ -474,6 +509,7 @@ fun CreateActivityScreen(
                         durationMinutes,
                         energyLevel,
                         isOutdoor,
+                        solo,
                         pickedImageUri
                     )
                 },
@@ -496,6 +532,8 @@ fun CreateActivityScreen(
             }
         }
 
+        }
         item { Spacer(Modifier.height(18.dp)) }
     }
 }
+

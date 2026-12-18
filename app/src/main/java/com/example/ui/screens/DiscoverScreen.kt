@@ -262,7 +262,7 @@ fun DiscoverScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (filtered.size == 1) "1 activity" else "${filtered.size} activities", modifier = Modifier.weight(1f),
+                        text = if (filtered.size == 1) "1 activity · $count filters" else "${filtered.size} activities · $count filters", modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -273,7 +273,7 @@ fun DiscoverScreen(
                     }
                     if (filter != DiscoverFilter()) {
                         TextButton(onClick = onResetFilter) {
-                            Text("Reset ($count)")
+                            Text("Reset")
                         }
                     }
                 }

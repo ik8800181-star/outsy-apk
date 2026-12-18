@@ -592,6 +592,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         durationMinutes: Int,
         energyLevel: EnergyLevel,
         isOutdoor: Boolean,
+        soloFriendly: Boolean,
         imageUri: Uri?,
         onSaved: (String) -> Unit = {}
     ) {
@@ -632,7 +633,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 durationMinutes = durationMinutes.coerceAtLeast(15),
                 energyLevel = energyLevel,
                 isOutdoor = isOutdoor,
-                isSoloFriendly = maxParticipants <= 2,
+                isSoloFriendly = soloFriendly,
                 imageUrl = uploadedImage,
                 isDemo = uiState.value.session.isDemoSession,
                 createdAtEpochMs = existing?.createdAtEpochMs ?: System.currentTimeMillis(),
