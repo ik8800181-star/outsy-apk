@@ -68,7 +68,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 error = true
-                if (action == "chat") {
+                if (action == "chat" && selected.isEmpty()) {
                     selected = ""
                     data = null
                     draft = ""
@@ -77,6 +77,13 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
         }
     }
     LaunchedEffect(me) { load() }
+    LaunchedEffect(selected) {
+        val peer = selected
+        while (peer.isNotBlank() && selected == peer) {
+            kotlinx.coroutines.delay(12000)
+            if (!busy && selected == peer) load("chat", peer)
+        }
+    }
     val people = data?.people.orEmpty().filter { it.id !in state.blockedUserIds }
     val self = people.find { it.id == me }
     val others = people.filter { it.id != me }
