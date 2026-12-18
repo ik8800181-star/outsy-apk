@@ -84,3 +84,5 @@ Last updated: 2026-12-17
 - 1. Preserve merged city, artwork and planner baseline — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 2. Five labelled tabs and DayQuest through the planner — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 3. Simplify Home to free time, city and friend plans — source committed. See CI for verification. Live deployment and device checks pending.

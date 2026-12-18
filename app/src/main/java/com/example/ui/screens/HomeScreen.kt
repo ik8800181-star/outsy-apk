@@ -66,24 +66,23 @@ fun HomeScreen(
     onOpenNotifications: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenFriends: () -> Unit,
+    onCity: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val active = state.visibleActivities.filterNot {
         it.isCancelled || com.example.domain.recommendation.FreeTimePlans.past(it)
     }.sortedByDescending { it.createdAtEpochMs }
-    val shown = mutableSetOf<String>()
-    fun section(limit: Int, include: (OutsyActivity) -> Boolean) =
-        active.asSequence().filter(include).filter { shown.add(it.id) }.take(limit).toList()
-    val nearby = section(5) { state.currentUser.city.isNotBlank() && it.city.equals(state.currentUser.city.trim(), true) }
-    val recommended = section(5) { act ->
-        state.currentUser.interests.any { interest ->
-            act.category.displayName.contains(interest, true) || act.title.contains(interest, true)
-        }
+    val city = state.currentUser.city.trim()
+    val nearby = active.filter { city.isNotBlank() && com.example.domain.search.PlaceSearch.matches(it.city, it.venue, city) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val social = state.session.isDemoSession || com.example.BuildConfig.OUTSY_SOCIAL
+    val friends = androidx.compose.runtime.produceState<Set<String>>(emptySet(), state.session.currentUserId, social) {
+        if (social) value = runCatching {
+            com.example.data.remote.FriendService(context, state.session.isDemoSession, state.session.currentUserId)
+                .call("list").people.filter { it.relation == "friends" }.map { it.id }.toSet()
+        }.getOrDefault(emptySet())
     }
-    val popular = section(5) { it.isPopular }
-    val trending = section(5) { it.isTrending }
-    val upcoming = section(4) { true }
-
+    val plans = active.filter { it.hostId in friends.value }
     LazyColumn(
         modifier = modifier.testTag("home_list")
             .fillMaxSize()
@@ -220,122 +219,19 @@ fun HomeScreen(
             }
         }
 
-        if (state.session.isDemoSession || com.example.BuildConfig.OUTSY_SOCIAL) {
-            item {
-                androidx.compose.material3.OutlinedButton(onClick = onOpenFriends,
-                    modifier = Modifier.fillMaxWidth().testTag("home_friends")) {
-                    Text("Friends · Scores, activities & chat")
-                }
-            }
-        }
-        // Activity Categories
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(
-                    title = "Browse by interest",
-                    actionLabel = "All",
-                    onAction = onOpenDiscover
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(ActivityGroup.entries) { group ->
-                        CategoryGroupTile(
-                            group = group,
-                            art = when (group) {
-                                ActivityGroup.SPORTS_FITNESS -> com.example.R.drawable.activity_badminton
-                                ActivityGroup.SOCIAL -> com.example.R.drawable.activity_cafe_meetups
-                                ActivityGroup.CREATIVE -> com.example.R.drawable.activity_painting
-                                ActivityGroup.LEARNING_EXPLORATION -> com.example.R.drawable.activity_book_clubs
-                            },
-                            onClick = { onSelectGroup(group) }
-                        )
-                    }
-                }
-            }
+            if (nearby.isEmpty()) {
+                SectionHeader(if (city.isBlank()) "Nearby" else "In $city", "See all") { onCity(city) }
+                Text(if (city.isBlank()) "Add your city in Profile to see local events." else "No upcoming listings in your city.")
+            } else HorizontalActivitySection("In $city", nearby.take(5), state.savedActivityIds, { onCity(city) }, onOpenActivity, onToggleSave)
         }
-
-        // Recommended Activities
-        if (recommended.isNotEmpty()) {
-            item {
-                HorizontalActivitySection(
-                    title = "For your interests",
-                    activities = recommended,
-                    savedIds = state.savedActivityIds,
-                    onSeeAll = onOpenDiscover,
-                    onActivityClick = onOpenActivity,
-                    onSaveClick = onToggleSave
-                )
-            }
+        item {
+            if (social) {
+                if (plans.isNotEmpty()) HorizontalActivitySection("Friends’ plans", plans.take(5), state.savedActivityIds, onOpenFriends, onOpenActivity, onToggleSave)
+                else Text("No upcoming plans from friends to show.")
+                androidx.compose.material3.OutlinedButton(onClick = onOpenFriends, modifier = Modifier.fillMaxWidth().testTag("home_friends")) { Text("Friends, scores & chat") }
+            } else Text("Friends’ plans are unavailable in this build.", style = MaterialTheme.typography.bodySmall)
         }
-
-        // Nearby Activities: do not relabel events from another city as nearby.
-        if (nearby.isNotEmpty()) {
-            item {
-                HorizontalActivitySection(
-                    title = "In ${state.currentUser.city}",
-                    activities = nearby,
-                    savedIds = state.savedActivityIds,
-                    onSeeAll = onOpenDiscover,
-                    onActivityClick = onOpenActivity,
-                    onSaveClick = onToggleSave
-                )
-            }
-        }
-
-        // Popular and trending labels are shown only when backed by their flags.
-        if (popular.isNotEmpty()) {
-            item {
-                HorizontalActivitySection(
-                    title = "Popular activities",
-                    activities = popular,
-                    savedIds = state.savedActivityIds,
-                    onSeeAll = onOpenDiscover,
-                    onActivityClick = onOpenActivity,
-                    onSaveClick = onToggleSave
-                )
-            }
-        }
-
-        if (trending.isNotEmpty()) {
-            item {
-                HorizontalActivitySection(
-                    title = "Trending activities",
-                    activities = trending,
-                    savedIds = state.savedActivityIds,
-                    onSeeAll = onOpenDiscover,
-                    onActivityClick = onOpenActivity,
-                    onSaveClick = onToggleSave
-                )
-            }
-        }
-
-        if (active.isEmpty()) item {
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Text("No listings to show", style = MaterialTheme.typography.titleMedium)
-                    Text("You can still get a personal suggestion for your break.", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onOpenImFree) { Text("Pick an idea") }
-                }
-            }
-        }
-        if (upcoming.isNotEmpty()) item {
-            SectionHeader(
-                title = "More activities",
-                actionLabel = "Discover All",
-                onAction = onOpenDiscover
-            )
-        }
-
-        items(upcoming, key = { it.id }) { activity ->
-            OutsyActivityCard(
-                activity = activity,
-                isSaved = activity.id in state.savedActivityIds,
-                isJoined = activity.id in state.joinedActivityIds,
-                onCardClick = { onOpenActivity(activity.id) },
-                onSaveClick = { onToggleSave(activity.id) }
-            )
-        }
-
-        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
@@ -400,7 +296,7 @@ private fun HorizontalActivitySection(
     onSaveClick: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = title, actionLabel = "Discover", onAction = onSeeAll)
+        SectionHeader(title = title, actionLabel = "See all", onAction = onSeeAll)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(activities, key = { it.id }) { activity ->
                 CompactActivityCard(

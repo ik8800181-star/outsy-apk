@@ -182,6 +182,10 @@ fun OutsyApp(
             composable(OutsyRoutes.HOME) {
                 HomeScreen(
                     state = state,
+                    onCity = { city ->
+                        viewModel.updateDiscoverFilter { com.example.domain.model.DiscoverFilter(city = city.ifBlank { "All Cities" }) }
+                        navigateTab(navController, OutsyRoutes.DISCOVER)
+                    },
                     onOpenImFree = { navigateTab(navController, OutsyRoutes.IM_FREE) },
                     onOpenDiscover = { viewModel.resetDiscoverFilter(); navigateTab(navController, OutsyRoutes.DISCOVER) },
                     onSelectGroup = { group ->
