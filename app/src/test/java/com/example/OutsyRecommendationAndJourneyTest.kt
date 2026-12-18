@@ -97,7 +97,7 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_edit_button"))
         composeRule.onNodeWithTag("profile_edit_button").assertIsDisplayed()
 
-        // Step 6: The daily coach is reachable from the DayQuest tab.
+        // Step 6: The daily coach opens through the planner.
         composeRule.onNodeWithTag("tab_im_free").performClick()
         composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_start_dayquest"))
         composeRule.onNodeWithTag("im_free_start_dayquest").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -108,6 +108,7 @@ class OutsyRecommendationAndJourneyTest {
 
         // Continue the same demo session. DataStore survives Activity recreation.
         composeRule.onNodeWithTag("tab_im_free").performClick()
+        composeRule.waitForIdle()
         val list = composeRule.onNodeWithTag("im_free_list")
         list.performScrollToNode(hasText("5 min"))
         composeRule.onNodeWithText("5 min").performScrollTo().performClick()

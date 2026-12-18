@@ -145,7 +145,11 @@ fun OutsyApp(
                         NavigationBarItem(
                             selected = selected,
                             alwaysShowLabel = true,
-                            onClick = { navigateTab(navController, tab.route) },
+                            onClick = {
+                                if (currentRoute == OutsyRoutes.DAY_QUEST && tab.route == OutsyRoutes.IM_FREE) {
+                                    if (!navController.popBackStack(OutsyRoutes.IM_FREE, false)) navigateTab(navController, OutsyRoutes.IM_FREE)
+                                } else navigateTab(navController, tab.route)
+                            },
                             icon = {
                                 Icon(
                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,

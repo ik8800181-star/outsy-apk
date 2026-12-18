@@ -100,3 +100,5 @@ Last updated: 2026-12-17
 - 9. Refresh open conversations and preserve unsent drafts — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 10. Add release gates, policy drafts, edit alerts and server tests — source committed. See CI for verification. Live deployment and device checks pending.
+
+- Restore the planner at its time selector when returning from DayQuest after phase 6 journey failure — source committed. See CI for verification. Live deployment and device checks pending.

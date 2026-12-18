@@ -129,7 +129,10 @@ fun ImFreeScreen(
     )
     val interestChoices = ActivityCategory.entries.map { it.displayName }
 
+    val plannerList = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(Unit) { plannerList.scrollToItem(0) }
     LazyColumn(
+        state = plannerList,
         modifier = modifier
             .fillMaxSize()
             .testTag("im_free_list")
