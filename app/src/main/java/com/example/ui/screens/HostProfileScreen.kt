@@ -68,7 +68,7 @@ fun HostProfileScreen(
             )
         }
 
-    val hostedActivities = state.visibleActivities.filter { it.hostId == userId && !it.isCancelled }
+    val hostedActivities = state.visibleActivities.filter { it.hostId == userId && !it.isCancelled && !com.example.domain.recommendation.FreeTimePlans.past(it) }
     var showReportDialog by remember { mutableStateOf(false) }
 
     LazyColumn(

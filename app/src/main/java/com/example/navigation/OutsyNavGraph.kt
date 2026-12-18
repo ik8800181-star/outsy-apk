@@ -145,7 +145,7 @@ fun OutsyApp(
                         val selected = currentRoute == tab.route
                         NavigationBarItem(
                             selected = selected,
-                            alwaysShowLabel = false,
+                            alwaysShowLabel = true,
                             onClick = { navigateTab(navController, tab.route) },
                             icon = {
                                 Icon(
@@ -206,7 +206,7 @@ fun OutsyApp(
                     onSelectGroup = viewModel::selectDiscoverGroup,
                     onResetFilter = viewModel::resetDiscoverFilter,
                     onRefresh = viewModel::refreshListings,
-                    onDetectLocation = viewModel::detectCityFromLocation,
+                    onDetectLocation = { viewModel.detectCityFromLocation(false) },
                     onOpenActivity = { id -> navController.navigate(OutsyRoutes.activityDetail(id)) },
                     onToggleSave = viewModel::toggleSaveActivity,
                     onOpenCreate = { navigateTab(navController, OutsyRoutes.CREATE) }
@@ -237,7 +237,7 @@ fun OutsyApp(
                         viewModel.updateDiscoverFilter { com.example.domain.model.DiscoverFilter(category = category, city = state.imFreeQuery.city.ifBlank { "All Cities" }) }
                         navigateTab(navController, OutsyRoutes.DISCOVER)
                     },
-                    onDetectLocation = viewModel::detectCityFromLocation,
+                    onDetectLocation = { viewModel.detectCityFromLocation(true) },
                     onOpenDayQuest = { navigateTab(navController, OutsyRoutes.DAY_QUEST) }
                 )
             }

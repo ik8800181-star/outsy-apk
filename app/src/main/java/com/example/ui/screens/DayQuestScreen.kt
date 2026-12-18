@@ -113,7 +113,7 @@ fun DayQuestScreen(
                 }
                 Button(
                     onClick = { onSubmitAssessment(answers) },
-                    enabled = answers.isNotEmpty(),
+                    enabled = DayQuestCatalog.assessmentQuestions.all { it.id in answers },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (state.dayQuestState.assessmentCompleted) "Update assessment" else "Save my skill check")
@@ -124,7 +124,7 @@ fun DayQuestScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Recommended quests", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Check off the criteria you have completed, then submit your self-review. Your next difficulty adapts to your results.",
+                "Check off the criteria you have completed, then submit your self-review. Skill XP requires verification.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

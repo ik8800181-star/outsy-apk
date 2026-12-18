@@ -239,6 +239,12 @@ interface OutsyDao {
 
     @Query("DELETE FROM activities WHERE isDemo = 1")
     suspend fun clearDemoActivities()
+
+    @Query("DELETE FROM activities WHERE isDemo = 0")
+    suspend fun clearLiveActivities()
+
+    @Query("DELETE FROM profiles WHERE id != :owner")
+    suspend fun clearOtherProfiles(owner: String)
 }
 
 @Database(

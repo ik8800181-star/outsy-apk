@@ -139,7 +139,7 @@ fun AuthScreen(
                                 showPassword = false
                                 onClearError()
                             },
-                            text = { Text("Create account") },
+                            text = { Text("Sign up") },
                             modifier = Modifier.testTag("auth_tab_register")
                         )
                     }

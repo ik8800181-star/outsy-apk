@@ -95,6 +95,7 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var settings by remember { mutableStateOf(false) }
     val user = state.currentUser
     var selectedTab by remember { mutableIntStateOf(0) }
     var showEditDialog by remember { mutableStateOf(false) }
@@ -221,6 +222,8 @@ fun ProfileScreen(
         }
 
         // Settings & Safety Quick Panel
+        item { androidx.compose.material3.TextButton(onClick = { settings = !settings }) { Text(if (settings) "Hide settings" else "Settings & privacy") } }
+        if (settings) {
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -346,6 +349,7 @@ fun ProfileScreen(
             }
         }
 
+        }
         // Activities Tabs
         item {
             androidx.compose.material3.ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
@@ -541,7 +545,7 @@ private fun StatMetric(label: String, value: String) {
             text = value,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = OutsyNavyDeep
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = label,

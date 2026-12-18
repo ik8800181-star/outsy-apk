@@ -274,7 +274,7 @@ fun DiscoverScreen(
                 }
             }
 
-            if (filtered.isEmpty()) {
+            if (filtered.isEmpty() && state.isLoading) { item { Text("Checking listings…") } } else if (filtered.isEmpty()) {
                 item {
                     EmptyStateCard(
                         icon = Icons.Filled.ExploreOff,
@@ -333,7 +333,7 @@ fun DiscoverScreen(
                     onUpdateFilter { it.copy(city = city.ifBlank { "All Cities" }) }
                 }
                 TextButton(onClick = { showCitySheet = false }) {
-                    Text("Apply location")
+                    Text("Apply location") 
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -428,7 +428,7 @@ fun DiscoverScreen(
                         onClick = { showFilterSheet = false },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Apply")
+                        Text("Done")
                     }
                 }
                 Spacer(Modifier.height(16.dp))

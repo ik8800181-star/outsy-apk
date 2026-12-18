@@ -178,32 +178,32 @@ class OutsyRepository(
         prefs.resetDemoSeeded()
     }
     suspend fun refreshListings() = withContext(Dispatchers.IO) {
-        val session = prefs.sessionPrefs.first()
-        check(isAppwriteConfigured && session.isLoggedIn && !session.isDemoSession)
-        val activities = appwriteData.listActivities()
-        val active = prefs.sessionPrefs.first()
-        check(active.isLoggedIn && !active.isDemoSession && active.currentUserId == session.currentUserId)
-        db.withTransaction {
-            dao.insertActivities(activities.map { it.toEntity() })
-        }
+        syncFromSupabase(strict = true)
     }
 
-    suspend fun syncFromSupabase() = withContext(Dispatchers.IO) {
+    suspend fun syncFromSupabase(strict: Boolean = false) = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
             try {
+                check(com.example.data.remote.AppwriteClientProvider.account.get().id == session.currentUserId)
                 // Fetch first; only replace the local cache after the remote reads succeed.
                 val publicProfiles = appwriteData.listPublicProfiles()
-                val remoteActivities = appwriteData.listActivities()
+                val listings = appwriteData.listActivities()
                 val remoteRequests = appwriteData.listJoinRequests(session.currentUserId)
                 val remoteMembers = appwriteData.listParticipants()
+                val roster = remoteMembers.groupBy { it.activityId }
+                val remoteActivities = listings.map { event ->
+                    val ids = roster[event.id].orEmpty().map { it.userId }.filter { it.isNotBlank() }.toSet()
+                    if (event.hostId in ids) event.copy(currentParticipants = ids.size) else event
+                }
                 val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
                 val blockedUsers = appwriteData.listBlockedUsers(session.currentUserId)
                 val saved = appwriteData.listSavedActivityIds(session.currentUserId)
 
                 if (prefs.sessionPrefs.first().currentUserId != session.currentUserId) return@withContext
                 db.withTransaction {
-                    dao.clearDemoProfiles()
+                    dao.clearOtherProfiles(session.currentUserId)
+                    dao.clearLiveActivities()
                     dao.insertProfiles(publicProfiles.filterNot { it.id == session.currentUserId }.map { it.toEntity() })
                     dao.clearDemoActivities()
                     if (remoteActivities.isNotEmpty()) dao.insertActivities(remoteActivities.map { it.toEntity() })
@@ -212,11 +212,6 @@ class OutsyRepository(
                     dao.clearMembers()
                     if (remoteMembers.isNotEmpty()) {
                         dao.insertMembers(remoteMembers.map { it.toEntity() })
-                        val counts = remoteMembers.groupingBy { it.activityId }.eachCount()
-                        remoteActivities.forEach { activity ->
-                            val count = maxOf(counts[activity.id] ?: 0, activity.currentParticipants)
-                            dao.upsertActivity(activity.copy(currentParticipants = count.coerceAtLeast(1)).toEntity())
-                        }
                     }
                     dao.clearNotifications()
                     if (remoteNotifications.isNotEmpty()) dao.insertNotifications(remoteNotifications.map { it.toEntity() })
@@ -228,7 +223,7 @@ class OutsyRepository(
                     saved.forEach { dao.saveActivity(SavedActivityEntity(it)) }
                 }
             } catch (_: Exception) {
-                // Keep the Room cache available when Appwrite is temporarily unreachable.
+                if (strict) throw IllegalStateException("Could not synchronize your account.")
             }
             return@withContext
         }
@@ -743,8 +738,8 @@ class OutsyRepository(
     }
 
     private suspend fun persistNotification(notification: OutsyNotification, recipientId: String) {
-        dao.upsertNotification(notification.toEntity())
         val session = prefs.sessionPrefs.first()
+        if (recipientId == session.currentUserId) dao.upsertNotification(notification.toEntity())
         if (isAppwriteConfigured && !session.isDemoSession) {
             try { appwriteData.createNotification(recipientId, notification) } catch (_: Exception) { }
         }
@@ -768,11 +763,11 @@ class OutsyRepository(
     }
 
     suspend fun blockUser(userId: String, userName: String) = withContext(Dispatchers.IO) {
-        dao.blockUser(BlockedUserEntity(userId = userId, userName = userName))
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
             appwriteData.blockUser(session.currentUserId, userId, userName)
         }
+        dao.blockUser(BlockedUserEntity(userId = userId, userName = userName))
     }
 
     suspend fun unblockUser(userId: String) = withContext(Dispatchers.IO) {

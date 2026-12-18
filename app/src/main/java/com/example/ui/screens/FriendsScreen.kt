@@ -68,7 +68,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 error = true
-                if (action == "chat" || action == "send") {
+                if (action == "chat") {
                     selected = ""
                     data = null
                     draft = ""
@@ -84,7 +84,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
     val friends = others.filter { it.relation == "friends" }
     val requests = others.count { it.relation == "incoming" }
     val events = state.visibleActivities.filter { activity ->
-        !activity.isCancelled && friends.any { it.id == activity.hostId }
+        !activity.isCancelled && !com.example.domain.recommendation.FreeTimePlans.past(activity) && friends.any { it.id == activity.hostId }
     }.sortedByDescending { it.createdAtEpochMs }
     fun back() {
         if (selected.isBlank()) onBack()
@@ -210,7 +210,7 @@ private fun FriendDirectory(state: OutsyUiState, me: String, onBack: () -> Unit,
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UserAvatar(name = p.name, avatarUrl = null, size = 40.dp)
+                                UserAvatar(name = p.name, avatarUrl = state.allProfiles.firstOrNull { it.id == p.id && it.profilePublic }?.avatarUrl, size = 40.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(p.name, style = MaterialTheme.typography.titleMedium)
                                     Text("@" + p.username, style = MaterialTheme.typography.bodySmall)

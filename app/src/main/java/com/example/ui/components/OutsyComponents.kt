@@ -295,7 +295,7 @@ fun OutsyActivityCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(152.dp)
+                    .height(if (activity.imageUrl.isNullOrBlank()) 110.dp else 152.dp)
             ) {
                 ActivityCoverImage(
                     imageUrl = activity.imageUrl,
@@ -542,7 +542,7 @@ fun CompactActivityCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(126.dp)
+                    .height(if (activity.imageUrl.isNullOrBlank()) 100.dp else 126.dp)
             ) {
                 ActivityCoverImage(
                     imageUrl = activity.imageUrl,
@@ -606,7 +606,7 @@ fun CompactActivityCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${activity.date} · ${activity.time} · ${activity.city}",
+                    text = "${activity.date} · ${activity.time} · ${activity.city} · ${if (activity.spotsLeft == 0) "Full" else activity.spotsLeft.toString() + " spots"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

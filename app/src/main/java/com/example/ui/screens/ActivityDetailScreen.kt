@@ -107,6 +107,11 @@ fun ActivityDetailScreen(
             it.status == com.example.domain.model.JoinRequestStatus.PENDING
     }
 
+    var confirmBlock by remember(activity.id) { mutableStateOf(false) }
+    if (confirmBlock) AlertDialog(onDismissRequest = { confirmBlock = false },
+        title = { Text("Block this host?") }, text = { Text("Their listings will disappear from your feed.") },
+        confirmButton = { TextButton(onClick = { confirmBlock = false; onBlockHost(activity.hostId, activity.hostName) }) { Text("Block") } },
+        dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text("Cancel") } })
     var confirmLeave by remember(activity.id) { mutableStateOf(false) }
     var showJoinRequestDialog by remember { mutableStateOf(false) }
     var joinNote by remember { mutableStateOf("") }
@@ -123,7 +128,7 @@ fun ActivityDetailScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(250.dp)
+                    .height(if (activity.imageUrl.isNullOrBlank()) 200.dp else 250.dp)
             ) {
                 ActivityCoverImage(
                     imageUrl = activity.imageUrl,
@@ -321,7 +326,7 @@ fun ActivityDetailScreen(
                         }
                         if (!isHost) {
                             IconButton(
-                                onClick = { onBlockHost(activity.hostId, activity.hostName) }
+                                onClick = { confirmBlock = true }
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Block,

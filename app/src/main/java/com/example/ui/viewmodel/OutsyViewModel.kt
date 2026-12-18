@@ -629,7 +629,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 currentParticipants = existing?.currentParticipants ?: 1,
                 skillLevel = skillLevel,
                 estimatedCostPkr = estimatedCostPkr.coerceAtLeast(0),
-                durationMinutes = durationMinutes.coerceAtLeast(30),
+                durationMinutes = durationMinutes.coerceAtLeast(15),
                 energyLevel = energyLevel,
                 isOutdoor = isOutdoor,
                 isSoloFriendly = maxParticipants <= 2,
@@ -719,10 +719,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             )
             try {
                 repository.updateProfile(updated)
-                if (current.city != updated.city) {
-                    updateImFreeQuery { it.copy(city = updated.city) }
-                    generateRecommendations()
-                }
+
                 _localState.update { it.copy(statusMessage = "Profile saved") }
             } catch (_: Exception) {
                 _localState.update { it.copy(statusMessage = "Could not sync your profile. Check your connection and retry.") }
@@ -790,7 +787,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     @SuppressLint("MissingPermission")
-    fun detectCityFromLocation() {
+    fun detectCityFromLocation(planner: Boolean) {
         val context = getApplication<Application>().applicationContext
         val client = LocationServices.getFusedLocationProviderClient(context)
         client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
@@ -804,9 +801,8 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 viewModelScope.launch {
                     val cityName = resolveCityName(context, location.latitude, location.longitude)
                     if (!cityName.isNullOrBlank()) {
-                        updateImFreeQuery { it.copy(city = cityName) }
-                        generateRecommendations()
-                        updateDiscoverFilter { it.copy(city = cityName) }
+                        if (planner) updateImFreeQuery { it.copy(city = cityName) }
+                        else updateDiscoverFilter { it.copy(city = cityName) }
                     } else {
                         _localState.update {
                             it.copy(statusMessage = "City unavailable. Enter your city manually.")

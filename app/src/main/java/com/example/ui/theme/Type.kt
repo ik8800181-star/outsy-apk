@@ -96,13 +96,13 @@ val OutsyTypography = Typography(
     labelMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 10.sp,
+        fontSize = 12.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.4.sp
     )

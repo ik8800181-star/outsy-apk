@@ -15,6 +15,7 @@ on:
       - fix/pakistan-cities-location
       - release/v1
       - improve/outsy-screen-polish
+      - improve/outsy-planner-reliability
 
 concurrency:
   group: outsy-apk-${{ github.ref }}

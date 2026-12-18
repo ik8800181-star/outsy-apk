@@ -209,7 +209,7 @@ fun CreateActivityScreen(
                 value = title,
                 onValueChange = { title = it; validationError = null },
                 label = { Text("Activity Name *") },
-                placeholder = { Text("e.g., Sunset Badminton at Model Town Park") },
+                placeholder = { Text("e.g., Evening cricket practice") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -366,7 +366,7 @@ fun CreateActivityScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(60 to "1h", 90 to "1.5h", 120 to "2h", 180 to "3h").forEach { (mins, label) ->
+                    listOf(15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "1h", 90 to "1.5h", 120 to "2h", 180 to "3h").forEach { (mins, label) ->
                         FilterChip(
                             selected = durationMinutes == mins,
                             onClick = { durationMinutes = mins },

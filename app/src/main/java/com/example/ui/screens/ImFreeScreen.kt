@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.Manifest
+import androidx.compose.runtime.*
+import com.example.ui.components.OutsyActivityCard
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +94,16 @@ fun ImFreeScreen(
     onRefreshListings: () -> Unit = {}
 ) {
     val query = state.imFreeQuery
+    var advanced by remember { mutableStateOf(false) }
+    var term by remember { mutableStateOf("") }
+    var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            clock = System.currentTimeMillis()
+            onGenerateRecommendations()
+        }
+    }
     val context = LocalContext.current
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -109,10 +121,11 @@ fun ImFreeScreen(
             !it.activity.isCancelled
     }
 
-    val timeOptions = listOf(5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 180 to "3 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
+    val timeOptions = listOf(5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hr", 90 to "90 min", 120 to "2 hrs", 180 to "3 hrs", 240 to "Half day (4h)", 480 to "Full day (8h)")
     val budgetOptions = listOf(Int.MAX_VALUE to "Any budget", 0 to "Free", 300 to "300 PKR", 500 to "500 PKR", 1500 to "1500 PKR")
+    val matches = state.recommendations.filter { com.example.domain.search.ActivitySearch.matches(it.activity, term) }
     val otherEvents = RuleBasedRecommendationEngine().otherListedEvents(
-        query, state.visibleActivities, state.recommendations.map { it.activity.id }.toSet()
+        query, state.visibleActivities.filter { com.example.domain.search.ActivitySearch.matches(it, term) }, state.recommendations.map { it.activity.id }.toSet()
     )
     val interestChoices = ActivityCategory.entries.map { it.displayName }
 
@@ -124,48 +137,7 @@ fun ImFreeScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(listOf(OutsyNavyDeep, OutsyNavy, OutsyNavyLight)),
-                        RoundedCornerShape(24.dp)
-                    )
-                    .padding(20.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = OutsyLime,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = "I'M FREE PLANNER",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = OutsyLime,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        text = "How much time do you have?",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Start a personal activity now or look for an event.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.82f)
-                    )
-                }
-            }
-        }
-
+        item { Text("I’m free", style = MaterialTheme.typography.headlineMedium) }
         // Question Inputs Card
         item {
             Card(
@@ -202,7 +174,7 @@ fun ImFreeScreen(
                             modifier = Modifier.testTag("im_free_choose_time")
                         )
                     }
-                    val windowStart = query.startAtEpochMs ?: System.currentTimeMillis()
+                    val windowStart = query.startAtEpochMs ?: clock
                     Text(
                         "${FreeTimePlans.formatWindow(windowStart)} – ${FreeTimePlans.formatWindow(windowStart + query.availableMinutes * 60_000L)} (PKT)",
                         style = MaterialTheme.typography.bodyMedium,
@@ -268,6 +240,10 @@ fun ImFreeScreen(
                         Spacer(Modifier.size(8.dp))
                         Text("Use my location for this search")
                     }
+                    OutlinedButton(onClick = { advanced = !advanced }) {
+                        Text(if (advanced) "Hide preferences" else "Budget, energy & group preferences")
+                    }
+                    if (advanced) {
                     Text("Maximum budget", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -339,7 +315,15 @@ fun ImFreeScreen(
                         }
                     }
 
-                    Text("Pick interests (optional)", style = MaterialTheme.typography.titleSmall)
+                    }
+                    OutlinedTextField(value = term, onValueChange = { term = it },
+                        label = { Text("Search activities or hosts") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("planner_search"))
+                    if (query.selectedInterests.isNotEmpty()) Text(query.selectedInterests.joinToString())
+                    androidx.compose.material3.TextButton(onClick = {
+                        term = ""
+                        onUpdateQuery { ImFreeQuery.eventSearchDefaults().copy(availableMinutes = it.availableMinutes, startAtEpochMs = it.startAtEpochMs) }
+                    }) { Text("Clear filters") }
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(interestChoices.size) { index ->
                             val interest = interestChoices[index]
@@ -381,7 +365,7 @@ fun ImFreeScreen(
         }
 
         // Recommendation Result Card
-        if (activeRec == null) {
+        if (matches.isEmpty()) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth().testTag("im_free_no_results"),
@@ -401,203 +385,16 @@ fun ImFreeScreen(
                 }
             }
         } else {
-            val activity = activeRec.activity
-            val isSaved = activity.id in state.savedActivityIds
-
-            item {
-                Text(
-                    text = "${if (activity.isDemo) "Sample event" else "Listed activity"} (${state.activeRecommendationIndex + 1} of ${state.recommendations.size})",
-                    style = MaterialTheme.typography.titleLarge
-                )
-            }
-
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("im_free_result_card"),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.5.dp, OutsyLime),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-                ) {
-                    Column {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(190.dp)
-                        ) {
-                            ActivityCoverImage(
-                                imageUrl = activity.imageUrl,
-                                category = activity.category,
-                                contentDescription = activity.title,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Surface(shape = RoundedCornerShape(10.dp), color = OutsyLime) {
-                                    Text(
-                                        text = "Fit score: ${activeRec.matchScore}/100",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = OutsyNavyDeep,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                                if (activity.isDemo || activeRec.isIdeaFallback) {
-                                    DemoBadge()
-                                }
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = activity.title,
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Text(
-                                    text = "Why this fits: ${activeRec.reason}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(12.dp)
-                                )
-                            }
-
-                            Text(
-                                text = activity.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                InfoPill(text = activity.durationLabel, icon = Icons.Filled.Schedule)
-                                InfoPill(
-                                    text = activity.costLabel,
-                                    icon = Icons.Filled.Payments,
-                                    containerColor = OutsyEmerald.copy(alpha = 0.14f),
-                                    contentColor = OutsyEmerald
-                                )
-                                InfoPill(
-                                    text = "${activity.energyLevel.label} Energy",
-                                    icon = Icons.Filled.BatteryChargingFull
-                                )
-                                InfoPill(
-                                    text = if (activity.isOutdoor) "Outdoor" else "Indoor",
-                                    icon = if (activity.isOutdoor) Icons.Rounded.Park else Icons.Rounded.Roofing
-                                )
-                                InfoPill(
-                                    text = if (activity.isSoloFriendly) "Solo Friendly" else "Social Meetup",
-                                    icon = Icons.Filled.Groups
-                                )
-                            }
-
-                            Text("${activity.date} · ${activity.time} · ${activity.venue}, ${activity.city}", style = MaterialTheme.typography.bodyMedium)
-                            if (activity.hostId == state.currentUser.id) {
-                                Text("You are hosting this activity.", style = MaterialTheme.typography.bodyMedium)
-                            } else if (activity.id in state.joinedActivityIds) {
-                                Text("You have already joined this activity.", style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Text("Check availability and travel time with the host before leaving.", style = MaterialTheme.typography.bodySmall)
-
-                            // 5 Required Actions
-                            Button(
-                                onClick = { onTryActivity(activity.id) },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = OutsyLime,
-                                    contentColor = OutsyNavyDeep
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("im_free_try_button")
-                            ) {
-                                Text("View activity details", fontWeight = FontWeight.Bold)
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { onSaveActivity(activity.id) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.size(4.dp))
-                                    Text(if (isSaved) "Saved" else "Save")
-                                }
-                                OutlinedButton(
-                                    onClick = { onFindPeople(activity.category) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Groups,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Browse group")
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = onNextRecommendation, enabled = state.recommendations.size > 1,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("im_free_another_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Next match")
-                                }
-                                OutlinedButton(
-                                    onClick = { onExploreSimilar(activity.category) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Explore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Similar")
-                                }
-                            }
-                        }
-                    }
+            item { Text("${matches.size} matching activities", style = MaterialTheme.typography.titleLarge) }
+            items(matches.size) { index ->
+                val activity = matches[index].activity
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (activity.hostId == state.currentUser.id) Text("You’re hosting")
+                    OutsyActivityCard(activity = activity, isSaved = activity.id in state.savedActivityIds,
+                        isJoined = activity.id in state.joinedActivityIds && activity.hostId != state.currentUser.id,
+                        onCardClick = { onTryActivity(activity.id) }, onSaveClick = { onSaveActivity(activity.id) },
+                        modifier = Modifier.testTag(if (index == 0) "im_free_result_card" else "planner_${activity.id}"))
+                    androidx.compose.material3.TextButton(onClick = { onExploreSimilar(activity.category) }) { Text("Similar activities") }
                 }
             }
         }
@@ -613,6 +410,7 @@ fun ImFreeScreen(
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         ActivityCoverImage(event.imageUrl, event.category, event.title, Modifier.size(76.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(FreeTimePlans.mismatch(event, query, clock), color = MaterialTheme.colorScheme.primary)
                             Text(event.title, style = MaterialTheme.typography.titleMedium)
                             Text("${event.date} · ${event.time} · ${event.durationLabel}", style = MaterialTheme.typography.bodySmall)
                             Text("${event.city} · ${event.costLabel} · ${if (event.spotsLeft == 0) "Full" else "${event.spotsLeft} spots"}", style = MaterialTheme.typography.bodySmall)

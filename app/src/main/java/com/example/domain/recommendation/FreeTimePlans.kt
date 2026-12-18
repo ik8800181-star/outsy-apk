@@ -69,6 +69,21 @@ object FreeTimePlans {
             eventStart + activity.durationMinutes * 60_000L <= windowStart + query.availableMinutes * 60_000L
     }
 
+    fun mismatch(event: OutsyActivity, query: ImFreeQuery, now: Long): String {
+        val from = query.startAtEpochMs ?: now
+        val start = start(eventDay(event), event.time) ?: return "Check start time"
+        return when {
+            event.spotsLeft == 0 -> "Full"
+            start < from -> "Starts before your break"
+            start >= from + query.availableMinutes * 60000L -> "Starts after your break"
+            start + event.durationMinutes * 60000L > from + query.availableMinutes * 60000L -> "Ends after your break"
+            event.estimatedCostPkr > query.maxBudgetPkr -> "Above your budget"
+            query.matchEnergy && event.energyLevel != query.energyLevel -> "Different energy level"
+            query.environmentType != EnvironmentType.EITHER && (query.environmentType == EnvironmentType.OUTDOOR) != event.isOutdoor -> "Different setting"
+            else -> "Check group preferences"
+        }
+    }
+
     fun formatWindow(epoch: Long): String =
         SimpleDateFormat("EEE, d MMM · h:mm a", Locale.US).apply { timeZone = zone }.format(epoch)
 

@@ -303,54 +303,24 @@ class AppwriteDataService {
             ),
             listOf(Permission.read(owner), Permission.update(owner), Permission.delete(owner))
         )
-        val indexId = "idx_notif_" + userId
-        val ids = try {
-            val raw = db.getRow(DATABASE_ID, NOTIFICATIONS, indexId).data["body"] as? String ?: "[]"
-            val json = org.json.JSONArray(raw)
-            (0 until json.length()).map { json.getString(it) }.toMutableSet()
-        } catch (_: Exception) { mutableSetOf() }
-        ids.add(notification.id)
-        val indexData = mapOf(
-            "userId" to userId,
-            "type" to "INDEX",
-            "title" to "Notification index",
-            "body" to org.json.JSONArray(ids).toString(),
-            "message" to "",
-            "isRead" to false,
-            "createdAt" to timestamp(System.currentTimeMillis())
-        )
-        try {
-            db.updateRow(DATABASE_ID, NOTIFICATIONS, indexId, indexData)
-        } catch (_: Exception) {
-            db.createRow(
-                DATABASE_ID, NOTIFICATIONS, indexId, indexData,
-                listOf(Permission.read(Role.user(userId)), Permission.update(Role.user(userId)))
-            )
-        }
     }
 
-    suspend fun listNotifications(userId: String): List<OutsyNotification> {
-        val ids = try {
-            val raw = db.getRow(DATABASE_ID, NOTIFICATIONS, "idx_notif_" + userId).data["body"] as? String ?: "[]"
-            val json = org.json.JSONArray(raw)
-            (0 until json.length()).map { json.getString(it) }
-        } catch (_: Exception) { emptyList() }
-        return ids.mapNotNull { id ->
-            try {
-                val row = db.getRow(DATABASE_ID, NOTIFICATIONS, id)
-                val d = row.data
-                OutsyNotification(
-                    id = row.id,
-                    type = NotificationType.entries.firstOrNull { it.name.equals(d["type"] as? String, true) } ?: NotificationType.ACTIVITY_REMINDER,
-                    title = d["title"] as? String ?: "",
-                    message = d["message"] as? String ?: d["body"] as? String ?: "",
-                    activityId = (d["activityId"] as? String)?.takeIf { it.isNotBlank() },
-                    isRead = d["isRead"] as? Boolean ?: false,
-                    createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
-                )
-            } catch (_: Exception) { null }
+    suspend fun listNotifications(userId: String): List<OutsyNotification> =
+        allRows(NOTIFICATIONS).mapNotNull { row ->
+            val d = row.data
+            if (d["userId"] != userId || d["type"] == "INDEX") return@mapNotNull null
+            val epoch = parseEpoch(d["createdAt"] as? String)
+            OutsyNotification(
+                id = row.id,
+                type = NotificationType.entries.firstOrNull { it.name.equals(d["type"] as? String, true) } ?: NotificationType.ACTIVITY_REMINDER,
+                title = d["title"] as? String ?: "",
+                message = d["message"] as? String ?: d["body"] as? String ?: "",
+                activityId = (d["activityId"] as? String)?.takeIf { it.isNotBlank() },
+                isRead = d["isRead"] as? Boolean ?: false,
+                createdAtEpochMs = epoch,
+                createdAtLabel = com.example.domain.recommendation.FreeTimePlans.formatWindow(epoch)
+            )
         }
-    }
 
     suspend fun markNotificationRead(userId: String, id: String) {
         db.updateRow(DATABASE_ID, NOTIFICATIONS, id, mapOf("isRead" to true))
@@ -390,32 +360,6 @@ class AppwriteDataService {
             ),
             listOf(Permission.read(requester), Permission.read(host), Permission.update(host), Permission.delete(requester), Permission.delete(host))
         )
-        val indexId = "idx_${request.activityId}"
-        val requestIds = try {
-            val raw = db.getRow(DATABASE_ID, JOIN_REQUESTS, indexId).data["message"] as? String ?: "[]"
-            val json = org.json.JSONArray(raw)
-            (0 until json.length()).map { json.getString(it) }.toMutableSet()
-        } catch (_: Exception) {
-            mutableSetOf()
-        }
-        requestIds.add(request.id)
-        val indexData = mapOf(
-            "activityId" to request.activityId,
-            "requesterId" to "",
-            "creatorId" to hostId,
-            "status" to "INDEX",
-            "message" to org.json.JSONArray(requestIds).toString(),
-            "requestIdsJson" to org.json.JSONArray(requestIds).toString(),
-            "activityTitle" to request.activityTitle
-        )
-        try {
-            db.updateRow(DATABASE_ID, JOIN_REQUESTS, indexId, indexData)
-        } catch (_: Exception) {
-            db.createRow(
-                DATABASE_ID, JOIN_REQUESTS, indexId, indexData,
-                listOf(Permission.read(Role.user(hostId)), Permission.update(Role.user(hostId)))
-            )
-        }
     }
 
     suspend fun updateJoinRequest(requestId: String, status: JoinRequestStatus) {
@@ -426,23 +370,13 @@ class AppwriteDataService {
     }
 
     suspend fun listJoinRequests(hostId: String): List<JoinRequest> {
-        val hostedActivities = listActivities().filter { it.hostId == hostId }
-        val result = mutableListOf<JoinRequest>()
-        for (activity in hostedActivities) {
-            val indexId = "idx_${activity.id}"
-            val requestIds = try {
-                val raw = db.getRow(DATABASE_ID, JOIN_REQUESTS, indexId).data["message"] as? String ?: "[]"
-                val json = org.json.JSONArray(raw)
-                (0 until json.length()).map { json.getString(it) }
-            } catch (_: Exception) { emptyList() }
-            for (requestId in requestIds) {
-                try {
-                    val row = db.getRow(DATABASE_ID, JOIN_REQUESTS, requestId)
+        return allRows(JOIN_REQUESTS).mapNotNull { row ->
                     val d = row.data
-                    result.add(JoinRequest(
+                    if (d["status"] == "INDEX" || (d["creatorId"] != hostId && d["requesterId"] != hostId)) return@mapNotNull null
+                    JoinRequest(
                         id = row.id,
-                        activityId = d["activityId"] as? String ?: activity.id,
-                        activityTitle = d["activityTitle"] as? String ?: activity.title,
+                        activityId = d["activityId"] as? String ?: return@mapNotNull null,
+                        activityTitle = d["activityTitle"] as? String ?: "",
                         requesterId = d["requesterId"] as? String ?: "",
                         requesterName = d["requesterName"] as? String ?: "",
                         requesterUsername = d["requesterUsername"] as? String ?: "",
@@ -450,11 +384,8 @@ class AppwriteDataService {
                         note = d["message"] as? String ?: "",
                         status = JoinRequestStatus.entries.firstOrNull { it.name.equals(d["status"] as? String, true) } ?: JoinRequestStatus.PENDING,
                         createdAtEpochMs = parseEpoch(d["createdAt"] as? String)
-                    ))
-                } catch (_: Exception) { }
-            }
+                    )
         }
-        return result
     }
 
     suspend fun submitTeamMissionContribution(userId: String, roleId: String, contribution: String) {
