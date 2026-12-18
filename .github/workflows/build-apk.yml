@@ -63,6 +63,9 @@ jobs:
       - name: Validate Appwrite setup script
         run: node --check scripts/setup-appwrite.cjs
 
+      - name: Check social and attendance rules
+        run: node --test functions/social/social.test.mjs functions/attendance/attendance.test.mjs
+
       - name: Run unit tests
         id: unit_tests
         shell: bash

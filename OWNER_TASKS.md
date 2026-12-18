@@ -1,3 +1,11 @@
+# Release gates for Pakistan
+- Keep the current package until you choose a permanent application ID. Register the new ID with Appwrite and Play before signing. Store KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in private CI, provision the upload keystore only on the runner and back it up securely.
+- Approve privacy and terms drafts in Profile settings. Add the operator, contact, retention periods, reporting, deletion process, age policy and hosted URLs after legal review.
+- Provision staging and back up data. Follow migrations/attendance.md. No migration has run.
+- Configure verified recovery and email links, approve account erasure and username conflict handling. These flows still require implementation. Configure push credentials and crash reporting with privacy review. Neither service is active.
+- Follow functions/social/README.md for staging. Verify score sync, chat and two-way blocks before enabling. Test on two phones with separate accounts, including failed uploads, edits, cancellation, offline restart and the final place.
+
+## Earlier checklist
 # Owner tasks required before Outsy can be sold or publicly released
 
 These items require access or decisions that must remain with the owner. No production data, permissions, or secrets were changed by the release/v1 work.

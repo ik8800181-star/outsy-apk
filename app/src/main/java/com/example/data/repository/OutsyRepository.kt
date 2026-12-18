@@ -455,6 +455,14 @@ class OutsyRepository(
                         finalActivity.hostId
                     )
                 }
+                if (isEdit && !finalActivity.isCancelled && !session.isDemoSession && isAppwriteConfigured) {
+                    dao.observeMembers().first().filter { it.activityId == finalActivity.id && it.userId != finalActivity.hostId }.forEach { person ->
+                        runCatching { appwriteData.createNotification(person.userId, OutsyNotification(
+                            id = UUID.randomUUID().toString(), type = NotificationType.ACTIVITY_UPDATED,
+                            title = "Plan updated", message = "${finalActivity.title} · ${finalActivity.date} ${finalActivity.time} · ${finalActivity.venue}",
+                            activityId = finalActivity.id)) }
+                    }
+                }
                 Result.success(finalActivity)
             } catch (error: Exception) {
                 Result.failure(error)

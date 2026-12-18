@@ -237,6 +237,19 @@ fun ProfileScreen(
         item { androidx.compose.material3.TextButton(onClick = { settings = !settings }) { Text(if (settings) "Back to profile" else "Settings & privacy") } }
         if (settings) {
         item {
+            var policy by remember { mutableStateOf("") }
+            FlowRow {
+                listOf("Privacy", "Terms").forEach { title ->
+                    TextButton(onClick = { policy = title }) { Text(title) }
+                }
+            }
+            if (policy.isNotBlank()) AlertDialog(onDismissRequest = { policy = "" },
+                title = { Text("$policy · review draft") },
+                text = { Text(if (policy == "Privacy") "Appwrite handles sign-in and stores profiles, events and participation. Signed-in users can see published venues and host information. GPS is optional. Daily coach progress is stored on this device. Avoid posting private addresses."
+                    else "Use accurate event details and public meeting places. Respect other participants and report unsafe listings. Confirm the venue and any costs with the host. Points are self-reported and have no cash value.") },
+                confirmButton = { TextButton(onClick = { policy = "" }) { Text("Close") } })
+        }
+        item {
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

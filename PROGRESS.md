@@ -98,3 +98,5 @@ Last updated: 2026-12-17
 - 8. Separate profile settings, surface points and clear unauthorized sessions — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 9. Refresh open conversations and preserve unsent drafts — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 10. Add release gates, policy drafts, edit alerts and server tests — source committed. See CI for verification. Live deployment and device checks pending.
