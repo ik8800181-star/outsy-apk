@@ -1,3 +1,6 @@
+## Attendance integration
+Provision outsy-attendance using functions/attendance/main.mjs in staging. Follow migrations/attendance.md before building with -PoutsyAttendance=true. The flag routes join, leave, remove, approve, decline and cancel through the function with no direct-write retry. Request creation, withdrawal, host edits and notification fan-out still require migration before production cutover. Keep the flag off until those gates pass.
+
 # Release gates for Pakistan
 - Keep the current package until you choose a permanent application ID. Register the new ID with Appwrite and Play before signing. Store KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in private CI, provision the upload keystore only on the runner and back it up securely.
 - Approve privacy and terms drafts in Profile settings. Add the operator, contact, retention periods, reporting, deletion process, age policy and hosted URLs after legal review.

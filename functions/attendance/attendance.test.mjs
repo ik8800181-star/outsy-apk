@@ -18,3 +18,23 @@ test('concurrent last seat with optimistic conflict',async()=>{
  assert.equal(count,2)
  assert.equal(members.length,1)
 })
+const match={hostId:'host',participantCount:1,maxParticipants:2,activityDate:'2030-01-01',activityTime:'4:00 PM'}
+for (const [label,event,actor,action,blocks] of [
+ ['full',{participantCount:2},'guest','join'],
+ ['cancelled',{isCancelled:true},'guest','join'],
+ ['ended',{activityDate:'1970-01-01'},'guest','join'],
+ ['approval required',{description:'[Host approval] game'},'guest','join'],
+ ['host joining',{},'host','join'],
+ ['guest cancelling',{},'guest','cancel'],
+ ['guest removing',{},'guest','remove'],
+ ['guest approving',{},'guest','approve'],
+ ['blocked by host',{},'guest','join','host'],
+ ['blocked by guest',{},'guest','join','guest']
+]) test('reject '+label,async()=>{
+ let writes=0
+ const record=async()=>{writes++}
+ const tx={get:async(t,id)=>t==='activities'?{...match,...event}:t==='join_requests'?{activityId:'game',status:'PENDING',requesterId:'guest'}:
+ {blockedUsersJson:JSON.stringify(id===blocks?[{userId:id==='host'?'guest':'host'}]:[])},add:record,remove:record,patch:record}
+ await assert.rejects(change(tx,actor,{action,id:'game',request:action==='approve'?'ticket':undefined,peer:'guest'},Date.UTC(2026,0,1)))
+ assert.equal(writes,0)
+})

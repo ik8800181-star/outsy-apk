@@ -67,6 +67,18 @@ class OutsyRepository(
     private val appwriteAuth: AppwriteAuthService = AppwriteAuthService(),
     private val appwriteData: AppwriteDataService = AppwriteDataService()
 ) {
+    private suspend fun attendance(action: String, id: String, request: String? = null, peer: String? = null) {
+        val body = org.json.JSONObject().put("action", action).put("id", id)
+        request?.let { body.put("request", it) }
+        peer?.let { body.put("peer", it) }
+        val result = io.appwrite.services.Functions(com.example.data.remote.AppwriteClientProvider.client)
+            .createExecution(functionId = "outsy-attendance", body = body.toString(), async = false)
+        check(result.responseStatusCode == 200L) { "The change was declined. Refresh the event." }
+        try { refreshListings() } catch (_: Exception) {
+            error("Change accepted. Refresh to confirm the new attendance.")
+        }
+    }
+
     private val dao = db.outsyDao()
 
     val isSupabaseConfigured: Boolean
@@ -470,6 +482,10 @@ class OutsyRepository(
         }
 
     suspend fun cancelActivity(activity: OutsyActivity) = withContext(Dispatchers.IO) {
+        if (com.example.BuildConfig.OUTSY_ATTENDANCE && !prefs.sessionPrefs.first().isDemoSession) {
+            attendance("cancel", activity.id)
+            return@withContext
+        }
         val updated = activity.copy(isCancelled = true)
         saveOrUpdateActivity(updated, isEdit = true).getOrThrow()
         persistNotification(OutsyNotification(
@@ -538,6 +554,10 @@ class OutsyRepository(
         val member = ActivityMember(activity.id, user.id, user.name, user.username, user.avatarUrl, "member")
         // Do not mutate the local roster until the authoritative write succeeds.
         if (isAppwriteConfigured && !session.isDemoSession) {
+            if (com.example.BuildConfig.OUTSY_ATTENDANCE) {
+                attendance("join", activity.id)
+                return@withContext
+            }
             appwriteData.addParticipant(activity.id, member, activity.hostId)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             supabaseApi!!.addMember(
@@ -636,6 +656,10 @@ class OutsyRepository(
         if (members.none { it.activityId == activity.id && it.userId == userId }) return@withContext
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
+            if (com.example.BuildConfig.OUTSY_ATTENDANCE) {
+                attendance("leave", activity.id)
+                return@withContext
+            }
             appwriteData.removeParticipant(activity.id, userId)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             supabaseApi!!.removeMember(
@@ -655,6 +679,10 @@ class OutsyRepository(
         accept: Boolean
     ) = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
+        if (com.example.BuildConfig.OUTSY_ATTENDANCE && !session.isDemoSession) {
+            attendance(if (accept) "approve" else "decline", activity.id, request.id)
+            return@withContext
+        }
         val newStatus = if (accept) JoinRequestStatus.ACCEPTED else JoinRequestStatus.REJECTED
         if (accept) {
             require(!activity.isCancelled && activity.spotsLeft > 0) { "This activity has no remaining spots." }
@@ -713,6 +741,10 @@ class OutsyRepository(
         if (members.none { it.activityId == activity.id && it.userId == memberUserId }) return@withContext
         val session = prefs.sessionPrefs.first()
         if (isAppwriteConfigured && !session.isDemoSession) {
+            if (com.example.BuildConfig.OUTSY_ATTENDANCE) {
+                attendance("remove", activity.id, peer = memberUserId)
+                return@withContext
+            }
             appwriteData.removeParticipant(activity.id, memberUserId)
         } else if (isSupabaseConfigured && !session.isDemoSession && session.accessToken.isNotBlank()) {
             supabaseApi!!.removeMember(

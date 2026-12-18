@@ -1,12 +1,18 @@
 import {createHash} from 'node:crypto'
 const requireOk = value => { if (!value) throw Error('Rejected') }
-export async function change(tx, actor, {action,id,request}, now=Date.now()) {
+export async function change(tx, actor, {action,id,request,peer}, now=Date.now()) {
   const event=await tx.get('activities',id)
   const host=event.hostId
   requireOk(actor && host && !event.isCancelled && event.status!=='cancelled')
   const ticket=request ? await tx.get('join_requests',request) : null
   if(ticket) requireOk(ticket.activityId===id && ticket.status==='PENDING')
-  const user=action==='approve'?ticket?.requesterId:actor
+  if(action==='decline'){
+    requireOk(ticket && actor===host)
+    await tx.patch('join_requests',request,{status:'REJECTED'})
+    return event.participantCount
+  }
+  if(action==='remove') requireOk(actor===host)
+  const user=action==='approve'?ticket?.requesterId:action==='remove'?peer:actor
   let count=event.participantCount
   requireOk(Number.isInteger(count) && count>=1)
   const patch={}
@@ -15,8 +21,9 @@ export async function change(tx, actor, {action,id,request}, now=Date.now()) {
     Object.assign(patch,{isCancelled:true,status:'cancelled'})
   } else {
     requireOk(user && user!==host)
+    requireOk(typeof user==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,35}$/.test(user))
     const key=createHash('sha256').update(JSON.stringify([id,user])).digest('hex').slice(0,36)
-    if(action==='leave'){
+    if(action==='leave'||action==='remove'){
       requireOk(count>1)
       await tx.remove('outsy_activity_attendees',key)
       count--
@@ -52,6 +59,7 @@ export default async function main({req,res}){
   try {
     requireOk(url?.startsWith('https://')&&req.headers['x-appwrite-user-jwt']&&env.OUTSY_DATABASE_ID)
     const account=await call('/account')
+    requireOk(req.headers['x-appwrite-user-id'] && account.$id)
     requireOk(account.status && account.$id===req.headers['x-appwrite-user-id'])
     const root='/tablesdb/transactions'
     transactionId=(await call(root,'POST',{ttl:60})).$id

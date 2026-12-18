@@ -109,3 +109,5 @@ Last updated: 2026-12-17
 - Restore the planner at its time selector when returning from DayQuest after phase 6 journey failure — source committed. See CI for verification. Live deployment and device checks pending.
 
 - Record build evidence and remaining release gates [skip ci] — source committed. See CI for verification. Live deployment and device checks pending.
+
+- Connect Android attendance commands to staged Appwrite function and test authorization boundaries — source committed. See CI for verification. Live deployment and device checks pending.

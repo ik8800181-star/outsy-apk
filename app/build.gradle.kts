@@ -20,7 +20,8 @@ android {
     targetSdk = 36
     // Enable only in a staging build connected to a provisioned social function.
     buildConfigField("boolean", "OUTSY_SOCIAL", (providers.gradleProperty("outsySocial").orNull == "true").toString())
-    versionCode = 1
+    buildConfigField("boolean", "OUTSY_ATTENDANCE", (providers.gradleProperty("outsyAttendance").orNull == "true").toString())
+    versionCode = 2
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
