@@ -88,3 +88,5 @@ Last updated: 2026-12-17
 - 3. Simplify Home to free time, city and friend plans — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 4. Include round-trip travel and clarify planner matches — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 5. Stage Discover filters and link venues to Maps — source committed. See CI for verification. Live deployment and device checks pending.

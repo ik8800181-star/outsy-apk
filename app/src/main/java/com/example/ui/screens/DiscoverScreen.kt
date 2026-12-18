@@ -95,6 +95,11 @@ fun DiscoverScreen(
     }
 
     val filter = state.discoverFilter
+    var draft by remember { mutableStateOf(filter) }
+    val contextForMap = androidx.compose.ui.platform.LocalContext.current
+    val count = listOf(filter.group != null || filter.category != null, filter.maxBudgetPkr != null,
+        filter.skillLevel != null, filter.dateFilter != "Any Date", filter.environmentType != com.example.domain.model.EnvironmentType.EITHER,
+        !com.example.domain.search.PlaceSearch.unrestricted(filter.city)).count { it }
     val filtered = state.filteredDiscoverActivities
     val categoriesForDisplay = remember(filter.group) {
         if (filter.group == null) ActivityCategory.entries
@@ -128,7 +133,7 @@ fun DiscoverScreen(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .weight(1f, fill = false).testTag("discover_city_selector")
-                        .clickable { showCitySheet = true }
+                        .clickable { draft = filter; showCitySheet = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -184,7 +189,7 @@ fun DiscoverScreen(
                     modifier = Modifier
                         .size(54.dp)
                         .testTag("discover_filters_button")
-                        .clickable { showFilterSheet = true }
+                        .clickable { draft = filter; showFilterSheet = true }
                 ) {
                     Icon(
                         imageVector = Icons.Filled.FilterList,
@@ -268,7 +273,7 @@ fun DiscoverScreen(
                     }
                     if (filter != DiscoverFilter()) {
                         TextButton(onClick = onResetFilter) {
-                            Text("Reset")
+                            Text("Reset ($count)")
                         }
                     }
                 }
@@ -293,6 +298,11 @@ fun DiscoverScreen(
                         onCardClick = { onOpenActivity(activity.id) },
                         onSaveClick = { onToggleSave(activity.id) }
                     )
+                TextButton(onClick = {
+                    val place = android.net.Uri.encode(activity.venue + ", " + activity.city + ", Pakistan")
+                    runCatching { contextForMap.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=$place"))) }
+                        .onFailure { android.widget.Toast.makeText(contextForMap, "No map app available", android.widget.Toast.LENGTH_SHORT).show() }
+                }) { Text("Open venue in Maps") }
                 }
             }
 
@@ -329,10 +339,10 @@ fun DiscoverScreen(
                     Spacer(Modifier.size(8.dp))
                     Text("Use my location for this search")
                 }
-                com.example.ui.components.PlaceField(state, filter.city, "discover_city_input") { city ->
-                    onUpdateFilter { it.copy(city = city.ifBlank { "All Cities" }) }
+                com.example.ui.components.PlaceField(state, draft.city, "discover_city_input") { city ->
+                    draft = draft.let { it.copy(city = city.ifBlank { "All Cities" }) }
                 }
-                TextButton(onClick = { showCitySheet = false }) {
+                TextButton(onClick = { onUpdateFilter { draft }; showCitySheet = false }) {
                     Text("Apply location") 
                 }
                 Spacer(Modifier.height(20.dp))
@@ -361,8 +371,8 @@ fun DiscoverScreen(
                 ) {
                     dateOptions.forEach { option ->
                         FilterChip(
-                            selected = filter.dateFilter == option,
-                            onClick = { onUpdateFilter { it.copy(dateFilter = option) } },
+                            selected = draft.dateFilter == option,
+                            onClick = { draft = draft.let { it.copy(dateFilter = option) } },
                             label = { Text(option) }
                         )
                     }
@@ -375,8 +385,8 @@ fun DiscoverScreen(
                 ) {
                     budgetOptions.forEach { (budget, label) ->
                         FilterChip(
-                            selected = filter.maxBudgetPkr == budget,
-                            onClick = { onUpdateFilter { it.copy(maxBudgetPkr = budget) } },
+                            selected = draft.maxBudgetPkr == budget,
+                            onClick = { draft = draft.let { it.copy(maxBudgetPkr = budget) } },
                             label = { Text(label) }
                         )
                     }
@@ -389,9 +399,9 @@ fun DiscoverScreen(
                 ) {
                     SkillLevel.entries.forEach { level ->
                         FilterChip(
-                            selected = filter.skillLevel == level,
+                            selected = draft.skillLevel == level,
                             onClick = {
-                                onUpdateFilter {
+                                draft = draft.let {
                                     it.copy(skillLevel = if (it.skillLevel == level) null else level)
                                 }
                             },
@@ -404,8 +414,8 @@ fun DiscoverScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EnvironmentType.entries.forEach { env ->
                         FilterChip(
-                            selected = filter.environmentType == env,
-                            onClick = { onUpdateFilter { it.copy(environmentType = env) } },
+                            selected = draft.environmentType == env,
+                            onClick = { draft = draft.let { it.copy(environmentType = env) } },
                             label = { Text(env.label) }
                         )
                     }
@@ -425,10 +435,10 @@ fun DiscoverScreen(
                         Text("Reset")
                     }
                     Button(
-                        onClick = { showFilterSheet = false },
+                        onClick = { onUpdateFilter { draft }; showFilterSheet = false },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Done")
+                        Text("Apply")
                     }
                 }
                 Spacer(Modifier.height(16.dp))
