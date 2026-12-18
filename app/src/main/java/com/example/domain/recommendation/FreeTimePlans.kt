@@ -65,8 +65,8 @@ object FreeTimePlans {
         val windowStart = query.startAtEpochMs ?: now
         if (query.availableMinutes <= 0 || activity.durationMinutes <= 0) return false
         val eventStart = start(eventDay(activity), activity.time) ?: return false
-        return eventStart >= maxOf(windowStart, now) &&
-            eventStart + activity.durationMinutes * 60_000L <= windowStart + query.availableMinutes * 60_000L
+        return eventStart >= maxOf(windowStart, now) + query.travelMinutes * 60000L &&
+            eventStart + activity.durationMinutes * 60_000L <= windowStart + (query.availableMinutes - query.travelMinutes) * 60_000L
     }
 
     fun mismatch(event: OutsyActivity, query: ImFreeQuery, now: Long): String {
@@ -77,6 +77,7 @@ object FreeTimePlans {
             start < from -> "Starts before your break"
             start >= from + query.availableMinutes * 60000L -> "Starts after your break"
             start + event.durationMinutes * 60000L > from + query.availableMinutes * 60000L -> "Ends after your break"
+            start < maxOf(now, from) + query.travelMinutes * 60000L || start + event.durationMinutes * 60000L > from + (query.availableMinutes - query.travelMinutes) * 60000L -> "Allow more travel time"
             event.estimatedCostPkr > query.maxBudgetPkr -> "Above your budget"
             query.matchEnergy && event.energyLevel != query.energyLevel -> "Different energy level"
             query.environmentType != EnvironmentType.EITHER && (query.environmentType == EnvironmentType.OUTDOOR) != event.isOutdoor -> "Different setting"

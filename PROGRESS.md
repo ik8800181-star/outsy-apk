@@ -86,3 +86,5 @@ Last updated: 2026-12-17
 - 2. Five labelled tabs and DayQuest through the planner — source committed. See CI for verification. Live deployment and device checks pending.
 
 - 3. Simplify Home to free time, city and friend plans — source committed. See CI for verification. Live deployment and device checks pending.
+
+- 4. Include round-trip travel and clarify planner matches — source committed. See CI for verification. Live deployment and device checks pending.

@@ -190,7 +190,8 @@ data class ImFreeQuery(
     val city: String = "All Cities",
     // null means the current time; a scheduled search stores an explicit local start instant.
     val startAtEpochMs: Long? = null,
-    val matchEnergy: Boolean = true
+    val matchEnergy: Boolean = true,
+    val travelMinutes: Int = 0
 ) {
     companion object {
         fun eventSearchDefaults() = ImFreeQuery(

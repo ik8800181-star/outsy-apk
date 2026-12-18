@@ -244,6 +244,13 @@ fun ImFreeScreen(
                         Text(if (advanced) "Hide preferences" else "Budget, energy & group preferences")
                     }
                     if (advanced) {
+                    Text("Travel each way · your estimate")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0, 10, 15, 30, 45, 60).forEach { mins ->
+                            FilterChip(selected = query.travelMinutes == mins, onClick = { onUpdateQuery { it.copy(travelMinutes = mins) } },
+                                label = { Text(if (mins == 0) "Ignore" else "$mins min") })
+                        }
+                    }
                     Text("Maximum budget", style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -317,7 +324,7 @@ fun ImFreeScreen(
 
                     }
                     OutlinedTextField(value = term, onValueChange = { term = it },
-                        label = { Text("Search activities or hosts") }, singleLine = true,
+                        label = { Text("What are you in the mood for?") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("planner_search"))
                     if (query.selectedInterests.isNotEmpty()) Text(query.selectedInterests.joinToString())
                     androidx.compose.material3.TextButton(onClick = {
@@ -389,12 +396,13 @@ fun ImFreeScreen(
             items(matches.size) { index ->
                 val activity = matches[index].activity
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (activity.isDemo) "Sample · schedule illustrative" else "Fits your time and budget · ${query.travelMinutes} min travel each way", style = MaterialTheme.typography.bodySmall)
                     if (activity.hostId == state.currentUser.id) Text("You’re hosting")
                     OutsyActivityCard(activity = activity, isSaved = activity.id in state.savedActivityIds,
                         isJoined = activity.id in state.joinedActivityIds && activity.hostId != state.currentUser.id,
                         onCardClick = { onTryActivity(activity.id) }, onSaveClick = { onSaveActivity(activity.id) },
                         modifier = Modifier.testTag(if (index == 0) "im_free_result_card" else "planner_${activity.id}"))
-                    androidx.compose.material3.TextButton(onClick = { onExploreSimilar(activity.category) }) { Text("Similar activities") }
+                    androidx.compose.material3.TextButton(onClick = { onExploreSimilar(activity.category) }) { Text("Explore similar") }
                 }
             }
         }
