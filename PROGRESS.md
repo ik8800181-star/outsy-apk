@@ -1,3 +1,8 @@
+# Verified build c93acd4
+GitHub Actions 50251120134 passed the Android debug tests, social and simulated attendance checks, and APK build. Earlier run 50250662040 failed on returning from DayQuest. Fixed navigation and preserved the journey assertions. Runs were grouped, individual intermediate commits were not all built.
+Reviewed 320dp login and 600dp dark Discover. APK v2 signature, digest and 27 distinct fallback images verified.
+Remaining work includes two-phone Appwrite testing, server function integration and permission migration, reliable push delivery, account recovery, verification, unique handles, deletion, crash reporting, live social setup, complete offline states, additional device layouts and release signing. See OWNER_TASKS.md. Production was untouched.
+
 # Pakistan release track\n\nBoth requested source branches and release/v1 are ancestors of the tested planner build de93cbe. Preserving all three histories.\n# Outsy release/v1 progress
 
 Last updated: 2026-12-17
@@ -102,3 +107,5 @@ Last updated: 2026-12-17
 - 10. Add release gates, policy drafts, edit alerts and server tests — source committed. See CI for verification. Live deployment and device checks pending.
 
 - Restore the planner at its time selector when returning from DayQuest after phase 6 journey failure — source committed. See CI for verification. Live deployment and device checks pending.
+
+- Record build evidence and remaining release gates [skip ci] — source committed. See CI for verification. Live deployment and device checks pending.
