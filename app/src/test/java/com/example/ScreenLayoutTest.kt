@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -9,7 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.example.data.local.DemoSeedData
 import com.example.data.local.UserSessionPrefs
 import com.example.domain.model.DiscoverFilter
-import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.*
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.theme.OutsyTheme
 import com.example.ui.viewmodel.OutsyUiState
@@ -79,5 +80,51 @@ class ScreenLayoutTest {
         ui.onNodeWithText("No matching activities yet").assertIsDisplayed()
         ui.onNodeWithText("Reset").performClick()
         ui.onNodeWithText(sample.title).assertIsDisplayed()
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w390dp-h844dp-mdpi")
+    fun demoFeatureGallery() {
+        val demo = DemoSeedData
+        val game = demo.demoActivities.first()
+        val hosted = demo.demoActivities.first { it.hostId == demo.demoCurrentUser.id }
+        val s = OutsyUiState(
+            session = UserSessionPrefs(isDemoSession = true, isLoggedIn = true),
+            allProfiles = demo.demoProfiles + demo.demoCurrentUser,
+            activities = demo.demoActivities, savedActivityIds = setOf(game.id),
+            members = demo.demoMembers, joinRequests = demo.demoJoinRequests,
+            notifications = demo.demoNotifications
+        )
+        var page by mutableStateOf("home")
+        ui.setContent {
+            OutsyTheme(darkTheme = true) {
+                androidx.compose.material3.Surface(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                    key(page) {
+                        when (page) {
+                            "home" -> HomeScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                            "planner" -> ImFreeScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                            "discover" -> DiscoverScreen(s, {}, {}, {}, {}, {}, {}, {}, {})
+                            "game" -> ActivityDetailScreen(game, s, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
+                            "host" -> HostProfileScreen(game.hostId, s, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
+                            "create" -> CreateActivityScreen("Lahore", onPublish = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> })
+                            "manage" -> ManageActivityScreen(hosted, s, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
+                            "notifications" -> NotificationsScreen(s, {}, {}, {}, {})
+                            "profile" -> ProfileScreen(s, {}, {}, {}, {}, { _, _, _, _, _, _, _, _ -> }, {}, {}, {}, { _, _ -> }, {})
+                            "coach" -> FreeTimeCoachContent(s)
+                            "friends" -> FriendsScreen(s, {}, {}, {}, { _, _ -> })
+                            "login" -> AuthScreen(false, true, null, { _, _ -> }, { _, _, _, _, _ -> }, {}, {})
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+        for (name in listOf("home", "planner", "discover", "game", "host", "create", "manage",
+            "notifications", "profile", "coach", "friends", "login")) {
+            ui.runOnIdle { page = name }
+            ui.waitForIdle()
+            if (name == "friends") ui.waitUntil(15000) { ui.onAllNodesWithTag("as_host_hamza").fetchSemanticsNodes().isNotEmpty() }
+            if (name == "coach") ui.waitUntil(15000) { ui.onAllNodesWithTag("coach_score").fetchSemanticsNodes().isNotEmpty() }
+            capture(name)
+        }
     }
 }
