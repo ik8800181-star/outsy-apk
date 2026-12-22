@@ -102,7 +102,7 @@ class ScreenLayoutTest {
                         when (page) {
                             "home" -> HomeScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, {})
                             "planner" -> ImFreeScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, {})
-                            "discover" -> DiscoverScreen(s, {}, {}, {}, {}, {}, {}, {}, {})
+                            "discover" -> DiscoverScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, onOpenCreate = {})
                             "game" -> ActivityDetailScreen(game, s, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
                             "host" -> HostProfileScreen(game.hostId, s, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
                             "create" -> CreateActivityScreen("Lahore", onPublish = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> })
