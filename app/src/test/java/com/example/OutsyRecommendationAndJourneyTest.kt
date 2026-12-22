@@ -2,7 +2,7 @@ package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -82,19 +82,20 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover_search_input").performTextInput("Cricket")
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 30_000) {
-            composeRule.onAllNodesWithText("Evening Tape-Ball Cricket at Model Town Park").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Evening Tape-Ball Cricket at Model Town Park").assertIsDisplayed()
+        val cricketTitle = "Evening Tape-Ball Cricket at Model Town Park"
+        composeRule.onNodeWithTag("discover_list").performScrollToNode(hasText(cricketTitle))
+        composeRule.onNodeWithText(cricketTitle).assertIsDisplayed()
 
         // Step 4: Navigate to Create tab and verify form renders
         composeRule.onNodeWithTag("tab_create").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("create_list").performScrollToNode(hasTestTag("create_title_input"))
         composeRule.onNodeWithTag("create_title_input").assertIsDisplayed()
 
         // Step 5: Navigate to Profile tab
         composeRule.onNodeWithTag("tab_profile").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_edit_button"))
         composeRule.onNodeWithTag("profile_edit_button").assertIsDisplayed()
     }
 }
