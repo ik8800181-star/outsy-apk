@@ -127,7 +127,7 @@ fun ProfileScreen(
 
     LazyColumn(
         modifier = modifier
-            .fillMaxSize()
+            .testTag("profile_list").fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)

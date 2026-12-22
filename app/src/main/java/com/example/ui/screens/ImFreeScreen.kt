@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.Manifest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -75,10 +81,19 @@ fun ImFreeScreen(
     onSaveActivity: (String) -> Unit,
     onFindPeople: (ActivityCategory) -> Unit,
     onExploreSimilar: (ActivityCategory) -> Unit,
+    onDetectLocation: () -> Unit,
     onOpenDayQuest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val query = state.imFreeQuery
+    val context = LocalContext.current
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) onDetectLocation()
+    }
     val activeRec = state.recommendations.getOrNull(state.activeRecommendationIndex)
 
     val timeOptions = listOf(30 to "30 min", 60 to "1 hr", 120 to "2 hrs", 180 to "3+ hrs")
@@ -87,6 +102,7 @@ fun ImFreeScreen(
 
     LazyColumn(
         modifier = modifier
+            .testTag("im_free_list")
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -255,6 +271,37 @@ fun ImFreeScreen(
                     }
 
                     Text("7. City or location", style = MaterialTheme.typography.titleSmall)
+                    OutlinedButton(
+                        onClick = {
+                            val fineGranted = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            val coarseGranted = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_COARSE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (fineGranted || coarseGranted) {
+                                onDetectLocation()
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Filled.Explore, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Use my current location")
+                    }
+                    Text(
+                        "Outsy uses your location only to choose your Pakistani city. You can also select a city below.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

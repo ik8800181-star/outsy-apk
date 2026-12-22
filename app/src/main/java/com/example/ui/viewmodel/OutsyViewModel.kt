@@ -776,14 +776,14 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
                 var result: String? = null
                 val latch = java.util.concurrent.CountDownLatch(1)
                 geocoder.getFromLocation(lat, lon, 1) { addresses ->
-                    result = addresses.firstOrNull()?.locality ?: addresses.firstOrNull()?.adminArea
+                    result = addresses.firstOrNull()?.takeIf { it.countryCode.equals("PK", ignoreCase = true) }?.let { it.locality ?: it.adminArea }
                     latch.countDown()
                 }
                 latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
                 result
             } else {
                 val addresses = geocoder.getFromLocation(lat, lon, 1)
-                addresses?.firstOrNull()?.locality ?: addresses?.firstOrNull()?.adminArea
+                addresses?.firstOrNull()?.takeIf { it.countryCode.equals("PK", ignoreCase = true) }?.let { it.locality ?: it.adminArea }
             }
         } catch (_: Exception) {
             null

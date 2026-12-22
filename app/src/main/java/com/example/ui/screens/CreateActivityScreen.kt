@@ -130,7 +130,7 @@ fun CreateActivityScreen(
 
     LazyColumn(
         modifier = modifier
-            .fillMaxSize()
+            .testTag("create_list").fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)

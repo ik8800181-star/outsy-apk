@@ -23,9 +23,22 @@ object DemoSeedData {
         "Lahore",
         "Karachi",
         "Islamabad",
-        "London",
-        "Dubai",
-        "New York"
+        "Rawalpindi",
+        "Faisalabad",
+        "Multan",
+        "Peshawar",
+        "Quetta",
+        "Sialkot",
+        "Gujranwala",
+        "Hyderabad",
+        "Bahawalpur",
+        "Sargodha",
+        "Abbottabad",
+        "Mardan",
+        "Swat",
+        "Muzaffarabad",
+        "Gilgit",
+        "Skardu"
     )
 
     val availableInterests = listOf(

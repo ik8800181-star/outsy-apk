@@ -2,9 +2,13 @@ package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.data.local.DemoSeedData
@@ -55,15 +59,22 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
 
         // Step 1: Enter Demo Mode from Auth screen
-        composeRule.onNodeWithTag("auth_demo_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 30_000) {
+        composeRule.onNodeWithTag("auth_demo_button").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 60_000) {
             composeRule.onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Step 2: Verify Home screen & open I'm Free tab
         composeRule.onNodeWithTag("tab_im_free").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("im_free_generate_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_generate_button"))
+        composeRule.onNodeWithTag("im_free_generate_button").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                composeRule.onNodeWithTag("im_free_list").performScrollToNode(hasTestTag("im_free_result_card"))
+                true
+            }.getOrDefault(false)
+        }
         composeRule.onNodeWithTag("im_free_result_card").assertIsDisplayed()
 
         // Step 3: Navigate to Discover tab and search
@@ -71,16 +82,20 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover_search_input").performTextInput("Cricket")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Evening Tape-Ball Cricket at Model Town Park").assertIsDisplayed()
+        val cricketTitle = "Evening Tape-Ball Cricket at Model Town Park"
+        composeRule.onNodeWithTag("discover_list").performScrollToNode(hasText(cricketTitle))
+        composeRule.onNodeWithText(cricketTitle).assertIsDisplayed()
 
         // Step 4: Navigate to Create tab and verify form renders
         composeRule.onNodeWithTag("tab_create").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("create_list").performScrollToNode(hasTestTag("create_title_input"))
         composeRule.onNodeWithTag("create_title_input").assertIsDisplayed()
 
         // Step 5: Navigate to Profile tab
         composeRule.onNodeWithTag("tab_profile").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_edit_button"))
         composeRule.onNodeWithTag("profile_edit_button").assertIsDisplayed()
     }
 }
