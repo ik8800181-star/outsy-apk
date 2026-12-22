@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="312" viewBox="0 0 1100 312">
+<rect width="1100" height="312" rx="26" fill="#0b1d33"/>
+<g fill="none" stroke="#25405a" stroke-width="2"><circle cx="880" cy="156" r="204"/><circle cx="880" cy="156" r="178"/></g>
+<g font-family="Arial, sans-serif"><text x="54" y="68" fill="#b8f227" font-size="32" font-weight="bold">Outsy</text>
+<text x="50" y="151" fill="white" font-weight="bold" font-size="64">Two hours free?</text>
+<text x="50" y="228" fill="#b8f227" font-weight="bold" font-size="64">Find your game.</text>
+<circle cx="880" cy="156" r="125" fill="#152f49" stroke="#39536b" stroke-width="12"/>
+<path d="M880 31 A125 125 0 0 1 988.25 93.5" fill="none" stroke="#b8f227" stroke-width="12" stroke-linecap="round"/>
+<path d="M880 75V156L943 120" fill="none" stroke="white" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="880" cy="156" r="10" fill="#b8f227"/>
+<text x="880" y="221" fill="#b8f227" font-size="20" text-anchor="middle" letter-spacing="3">120 MIN</text></g></svg>
