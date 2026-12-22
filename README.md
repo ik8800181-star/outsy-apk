@@ -1,62 +1,65 @@
-# Outsy — Make Your Free Time Count
+# Outsy
 
-Outsy is an Android activity discovery and social connection application built with **Kotlin**, **Jetpack Compose**, **Material 3**, **MVVM**, **Room**, **DataStore**, and **Supabase**.
+**Find a game, a meetup or a solo activity that fits the time you actually have.**
 
----
+You have two hours between classes, PKR 500 and no team. A cricket match starts in 20 minutes. Can you get there, play and make it back? Outsy uses your free time, budget and travel estimate to narrow down the options.
 
-## Android Compatibility
-- **Minimum SDK:** Android 7.0 (`minSdk = 24`)
-- **Target & Compile SDK:** Android 16 (`targetSdk = 36`, `compileSdk = 36`)
-- **Language:** Kotlin + Jetpack Compose + Coroutines / Flow
-- **Design System:** Deep Navy (`#0B1D33`), Electric Lime (`#B8F227`), Off-White (`#F6F8FB`), Soft Grey (`#E7ECF2`) with Light & Dark themes and locally bundled `Plus Jakarta Sans` & `Inter` typography.
+[Explore the Android app](https://github.com/ik8800181-star/outsy-apk/tree/release/v1) · [Get a debug APK](https://github.com/ik8800181-star/outsy-apk/actions/workflows/build-apk.yml?query=branch%3Arelease%2Fv1+is%3Asuccess) · [Read the planner tests](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/test/java/com/example/PlannerRegressionTest.kt)
 
----
+**Kotlin** · Jetpack Compose · Material 3 · Room · DataStore · Appwrite
 
-## Key Features
-1. **Home:** Outsy branding, personalized greeting, avatar & unread notification badge, search shortcut, prominent **I'm Free** planner card, categories, recommended, nearby, popular, trending, and upcoming meetups.
-2. **I'm Free Smart Planner:** Recommends activities based on available time, budget (PKR), energy level, solo vs. social preference, indoor vs. outdoor preference, interests, and city — implemented behind `RecommendationProvider` (`RuleBasedRecommendationEngine`) so an AI backend can plug in cleanly.
-3. **Discover:** Search and filter across 27 categories (Sports & Fitness, Social, Creative, Learning & Exploration) by city, date, budget, skill level, and indoor/outdoor, with optional coarse location detection (`ACCESS_COARSE_LOCATION`).
-4. **Create & Manage Activities:** Host activities with validation and optional cover images via the zero-permission Android Photo Picker (`PickVisualMedia`). Hosts can edit, cancel, review join requests (accept/reject), and manage participants.
-5. **Social, Safety & Notifications:** User profiles, saved/joined/hosted/history lists, in-app notification center (structured for FCM via `PushNotificationBridge`), plus Report Activity, Report User, Block User, and Privacy controls.
-6. **Honest Demo Mode vs. Live Supabase Backend:** When `SUPABASE_URL` and `SUPABASE_ANON_KEY` are not configured, Outsy runs in **Demo Mode** with a clearly labeled banner and `DEMO` badges on sample activities so demo data is never mistaken for live events.
+## Try it without an account
 
----
+<p align="center">
+  <img src="docs/preview/login-320.png" alt="Outsy sign-in screen with the option to try sample activities" width="29%">
+  &nbsp;&nbsp;
+  <img src="docs/preview/discover-600.png" alt="Discover showing a sample cricket game in Peshawar with its cost, start time and remaining spots" width="58%">
+</p>
 
-## Supabase Backend Setup
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** and execute:
-   - `supabase/schema.sql` (creates `profiles`, `activities`, `categories`, `activity_members`, `join_requests`, `saved_activities`, `interests`, `notifications`, `feedback`, `reports`, Row Level Security policies, and `activity-images` / `avatars` storage buckets).
-   - `supabase/seed.sql` (populates categories and interests).
-3. Copy `.env.example` to `.env` (or configure keys in the **Secrets** panel in AI Studio):
-   ```properties
-   SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-   ```
-   > **Security Note:** Only use your Supabase **anon / publishable** key in the Android client. Never put your `service_role` secret in `.env` or Android code.
+*Sign-in and Discover rendered by the Android layout tests using sample data.*
 
----
+1. Open a successful [v1 build](https://github.com/ik8800181-star/outsy-apk/actions/workflows/build-apk.yml?query=branch%3Arelease%2Fv1+is%3Asuccess). Sign in to GitHub and download **Outsy-APK** under **Artifacts**. Unzip it to get the debug APK for Android 7.0 or newer.
+2. Choose **Try with sample activities**. Open **Discover** and search for **Cricket**. Sample activities stay on the device.
+3. Open **I’m free** and set your time window. Under **Budget, energy & group preferences**, change the travel estimate and budget. Sample schedules are illustrative.
+4. For a short solo break, try **Daily coach**. Complete a guided activity and see your points update.
 
-## Building APKs
+## How the planner works
 
-### Debug APK
+For a break from 4 to 6 pm with 15 minutes of travel each way, the earliest possible start is 4:15 pm and the latest finish is 5:45 pm. A one-hour match at 4:30 fits. The same match at 5:00 leaves no time to get back.
+
+The planner checks scheduled events against the time window, available spots and budget before ranking them by preference. It uses Pakistan local time. Search supports Urdu text, and the planner recognizes city spelling variants such as Nowshera and Nowshehra.
+
+| Explore the code | What to look for |
+| --- | --- |
+| [Time and travel rules](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/com/example/domain/recommendation/FreeTimePlans.kt) | How the app explains why an event falls outside a break |
+| [Recommendation engine](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/com/example/domain/recommendation/RuleBasedRecommendationEngine.kt) | How rule-based scoring orders eligible activities |
+| [Daily coach](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/com/example/domain/quest/FreeTimeCoach.kt) | How short, self-directed tasks work offline |
+| [Compose journey tests](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/test/java/com/example/OutsyRecommendationAndJourneyTest.kt) | How demo onboarding, search, hosting and profile navigation are exercised |
+
+## Build the Android app
+
+The featured version is on **release/v1**. It uses Appwrite for connected features. Attendance integration is staged. The public APK is a development build.
+
+Use JDK 17 and Android SDK Platform 37. The following commands use a local debug signing key and the project's public client configuration.
+
 ```bash
-gradle :app:assembleDebug
+git clone --branch release/v1 --single-branch https://github.com/ik8800181-star/outsy-apk.git
+cd outsy-apk
+cp -n .env.example .env
+if [ ! -f debug.keystore ]; then
+  keytool -genkeypair -keystore debug.keystore -storepass android \
+    -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+    -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+fi
+./gradlew testDebugUnitTest assembleDebug --no-configuration-cache
 ```
-Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-### Signed Release APK / Play Store App Bundle
-1. Generate an upload keystore (keep it private, never commit it):
-   ```bash
-   keytool -genkey -v -keystore my-upload-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
-   ```
-2. Export signing environment variables:
-   ```bash
-   export KEYSTORE_PATH=/path/to/my-upload-key.jks
-   export STORE_PASSWORD=your_store_password
-   export KEY_PASSWORD=your_key_password
-   ```
-3. Build release APK or AAB:
-   ```bash
-   gradle :app:assembleRelease
-   gradle :app:bundleRelease
-   ```
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. To run the backend rule tests with Node.js 22 or later, use the following command.
+
+```bash
+node --test functions/social/social.test.mjs functions/attendance/attendance.test.mjs
+```
+
+Keep server API keys and release signing credentials out of the Android project. See the [Appwrite setup guide](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/docs/APPWRITE_DATABASE_SETUP.md) for backend configuration.
+
+The default branch still contains the earlier Supabase implementation. Its [setup notes](docs/main-setup.md) are available separately.
