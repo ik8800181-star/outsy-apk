@@ -4,7 +4,7 @@
 
 You have two hours between classes, PKR 500 and no team. A cricket match starts in 20 minutes. Can you get there, play and make it back? Outsy uses your free time, budget and travel estimate to narrow down the options.
 
-[Explore the Android app](https://github.com/ik8800181-star/outsy-apk/tree/release/v1) · [Get a debug APK](https://github.com/ik8800181-star/outsy-apk/actions/workflows/build-apk.yml?query=branch%3Arelease%2Fv1+is%3Asuccess) · [Read the planner tests](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/test/java/com/example/PlannerRegressionTest.kt)
+[Explore the Android app](https://github.com/ik8800181-star/outsy-apk/tree/release/v1) · [Get a debug APK](https://github.com/ik8800181-star/outsy-apk/actions/workflows/build-apk.yml?query=branch%3Arelease%2Fv1+is%3Asuccess) · [Read the planner tests](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/test/java/pk/outsy/app/PlannerRegressionTest.kt)
 
 **Kotlin** · Jetpack Compose · Material 3 · Room · DataStore · Appwrite
 
@@ -31,10 +31,10 @@ The planner checks scheduled events against the time window, available spots and
 
 | Explore the code | What to look for |
 | --- | --- |
-| [Time and travel rules](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/com/example/domain/recommendation/FreeTimePlans.kt) | How the app explains why an event falls outside a break |
-| [Recommendation engine](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/com/example/domain/recommendation/RuleBasedRecommendationEngine.kt) | How rule-based scoring orders eligible activities |
-| [Daily coach](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/com/example/domain/quest/FreeTimeCoach.kt) | How short, self-directed tasks work offline |
-| [Compose journey tests](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/test/java/com/example/OutsyRecommendationAndJourneyTest.kt) | How demo onboarding, search, hosting and profile navigation are exercised |
+| [Time and travel rules](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/pk/outsy/app/domain/recommendation/FreeTimePlans.kt) | How the app explains why an event falls outside a break |
+| [Recommendation engine](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/pk/outsy/app/domain/recommendation/RuleBasedRecommendationEngine.kt) | How rule-based scoring orders eligible activities |
+| [Daily coach](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/main/java/pk/outsy/app/domain/quest/FreeTimeCoach.kt) | How short, self-directed tasks work offline |
+| [Compose journey tests](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/app/src/test/java/pk/outsy/app/OutsyRecommendationAndJourneyTest.kt) | How demo onboarding, search, hosting and profile navigation are exercised |
 
 ## Build the Android app
 
