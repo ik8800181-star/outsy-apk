@@ -100,6 +100,7 @@ class ScreenLayoutTest {
                 androidx.compose.material3.Surface(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
                     key(page) {
                         when (page) {
+                            "play" -> PlayScreen(s, {}, {}, {})
                             "home" -> HomeScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, {})
                             "planner" -> ImFreeScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, {})
                             "discover" -> DiscoverScreen(s, {}, {}, {}, {}, {}, {}, {}, {}, onOpenCreate = {})
@@ -118,7 +119,7 @@ class ScreenLayoutTest {
                 }
             }
         }
-        for (name in listOf("home", "planner", "discover", "game", "host", "create", "manage",
+        for (name in listOf("home", "play", "planner", "discover", "game", "host", "create", "manage",
             "notifications", "profile", "coach", "friends", "login")) {
             ui.runOnIdle { page = name }
             ui.waitForIdle()

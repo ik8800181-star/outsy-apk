@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,34 +100,34 @@ fun CreateActivityScreen(
     val context = LocalContext.current
     val zone = java.util.TimeZone.getTimeZone("Asia/Karachi")
     fun calendar() = java.util.Calendar.getInstance(zone)
-    var title by remember(editingActivity) { mutableStateOf(editingActivity?.title ?: "") }
-    var selectedCategory by remember(editingActivity) {
+    var title by rememberSaveable(editingActivity?.id) { mutableStateOf(editingActivity?.title ?: "") }
+    var selectedCategory by rememberSaveable(editingActivity?.id) {
         mutableStateOf(editingActivity?.category ?: ActivityCategory.CRICKET)
     }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
-    var description by remember(editingActivity) { mutableStateOf(editingActivity?.description?.removePrefix("[Host approval] ") ?: "") }
-    var date by remember(editingActivity) { mutableStateOf(editingActivity?.let { FreeTimePlans.eventDay(it) } ?: FreeTimePlans.day()) }
-    var time by remember(editingActivity) { mutableStateOf(editingActivity?.time ?: "") }
-    var city by remember(editingActivity, defaultCity) {
+    var description by rememberSaveable(editingActivity?.id) { mutableStateOf(editingActivity?.description?.removePrefix("[Host approval] ") ?: "") }
+    var date by rememberSaveable(editingActivity?.id) { mutableStateOf(editingActivity?.let { FreeTimePlans.eventDay(it) } ?: FreeTimePlans.day()) }
+    var time by rememberSaveable(editingActivity?.id) { mutableStateOf(editingActivity?.time ?: "") }
+    var city by rememberSaveable(editingActivity?.id, defaultCity) {
         mutableStateOf(editingActivity?.city ?: defaultCity)
     }
-    var venue by remember(editingActivity) { mutableStateOf(editingActivity?.venue ?: "") }
-    var maxParticipantsText by remember(editingActivity) {
+    var venue by rememberSaveable(editingActivity?.id) { mutableStateOf(editingActivity?.venue ?: "") }
+    var maxParticipantsText by rememberSaveable(editingActivity?.id) {
         mutableStateOf((editingActivity?.maxParticipants ?: 8).toString())
     }
-    var skillLevel by remember(editingActivity) {
+    var skillLevel by rememberSaveable(editingActivity?.id) {
         mutableStateOf(editingActivity?.skillLevel ?: SkillLevel.ALL_LEVELS)
     }
-    var budgetText by remember(editingActivity) {
+    var budgetText by rememberSaveable(editingActivity?.id) {
         mutableStateOf((editingActivity?.estimatedCostPkr ?: 0).toString())
     }
-    var durationMinutes by remember(editingActivity) {
+    var durationMinutes by rememberSaveable(editingActivity?.id) {
         mutableStateOf(editingActivity?.durationMinutes ?: 90)
     }
-    var energyLevel by remember(editingActivity) {
+    var energyLevel by rememberSaveable(editingActivity?.id) {
         mutableStateOf(editingActivity?.energyLevel ?: EnergyLevel.MEDIUM)
     }
-    var isOutdoor by remember(editingActivity) { mutableStateOf(editingActivity?.isOutdoor ?: true) }
+    var isOutdoor by rememberSaveable(editingActivity?.id) { mutableStateOf(editingActivity?.isOutdoor ?: true) }
     var pickedImageUri by remember { mutableStateOf<Uri?>(null) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
@@ -137,10 +138,12 @@ fun CreateActivityScreen(
         if (uri != null) pickedImageUri = uri
     }
 
-    var step by remember { mutableStateOf(1) }
-    var chosen by remember { mutableStateOf(editingActivity != null) }
-    var solo by remember { mutableStateOf(editingActivity?.isSoloFriendly ?: false) }
-    var approval by remember { mutableStateOf(editingActivity?.description?.startsWith("[Host approval] ") == true) }
+    var offered by rememberSaveable { mutableStateOf("") }
+    var needed by rememberSaveable { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf(1) }
+    var chosen by rememberSaveable { mutableStateOf(editingActivity != null) }
+    var solo by rememberSaveable { mutableStateOf(editingActivity?.isSoloFriendly ?: false) }
+    var approval by rememberSaveable { mutableStateOf(editingActivity?.description?.startsWith("[Host approval] ") == true) }
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(step) { scroll.scrollToItem(0) }
     androidx.activity.compose.BackHandler(enabled = step > 1) { step-- }
@@ -411,6 +414,12 @@ fun CreateActivityScreen(
         }
 
         } else {
+        if (editingActivity == null) item {
+            OutlinedTextField(offered, { offered = it.take(100) }, label = { Text("Kit available · e.g. two bats") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(needed, { needed = it.take(100) }, label = { Text("Kit needed · e.g. tennis ball") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -502,7 +511,9 @@ fun CreateActivityScreen(
                         editingActivity?.id,
                         title,
                         selectedCategory,
-                        (if (approval) "[Host approval] " else "") + description,
+                        (if (approval) "[Host approval] " else "") + listOfNotNull(description.trim(),
+                            offered.trim().takeIf { it.isNotEmpty() }?.let { "Kit available: $it" },
+                            needed.trim().takeIf { it.isNotEmpty() }?.let { "Kit needed: $it" }).joinToString("\n"),
                         date,
                         time,
                         city,

@@ -63,6 +63,7 @@ object OutsyRoutes {
     const val HOME = "home"
     const val DISCOVER = "discover"
     const val IM_FREE = "im_free"
+    const val PLAY = "play"
     const val CREATE = "create"
     const val PROFILE = "profile"
     const val ACTIVITY_DETAIL = "activity_detail/{activityId}"
@@ -90,7 +91,7 @@ private val bottomTabs = listOf(
     BottomTab(OutsyRoutes.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home, "tab_home"),
     BottomTab(OutsyRoutes.DISCOVER, "Discover", Icons.Filled.Explore, Icons.Outlined.Explore, "tab_discover"),
     BottomTab(OutsyRoutes.IM_FREE, "I'm Free", Icons.Rounded.AutoAwesome, Icons.Rounded.AutoAwesome, "tab_im_free"),
-    BottomTab(OutsyRoutes.CREATE, "Create", Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, "tab_create"),
+    BottomTab(OutsyRoutes.PLAY, "Play", Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, "tab_play"),
     BottomTab(OutsyRoutes.PROFILE, "Profile", Icons.Filled.Person, Icons.Outlined.Person, "tab_profile"),
 )
 
@@ -113,7 +114,7 @@ fun OutsyApp(
         Box(modifier = Modifier.fillMaxSize()) {
             AuthScreen(
                 isLoading = state.isLoading,
-                isSupabaseConfigured = state.isSupabaseConfigured,
+                isAppwriteConfigured = state.isAppwriteConfigured,
                 authError = state.authError,
                 onSignIn = viewModel::signIn,
                 onRegister = viewModel::register,
@@ -129,7 +130,7 @@ fun OutsyApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     // Show the planner during navigation restoration.
     val currentRoute = backStackEntry?.destination?.route ?: OutsyRoutes.IM_FREE
-    val showBottomBar = currentRoute == OutsyRoutes.DAY_QUEST || currentRoute in bottomTabs.map { it.route }
+    val showBottomBar = currentRoute == OutsyRoutes.CREATE || currentRoute == OutsyRoutes.DAY_QUEST || currentRoute in bottomTabs.map { it.route }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -247,6 +248,16 @@ fun OutsyApp(
                     onDetectLocation = { viewModel.detectCityFromLocation(true) },
                     onOpenDayQuest = { navController.navigate(OutsyRoutes.DAY_QUEST) }
                 )
+            }
+
+            composable(OutsyRoutes.PLAY) {
+                pk.outsy.app.ui.screens.PlayScreen(state,
+                    open = { navController.navigate(OutsyRoutes.activityDetail(it)) },
+                    host = { navController.navigate(OutsyRoutes.CREATE) },
+                    plan = { query ->
+                        viewModel.updateImFreeQuery { query }
+                        navigateTab(navController, OutsyRoutes.IM_FREE)
+                    })
             }
 
             composable(OutsyRoutes.CREATE) { createEntry ->

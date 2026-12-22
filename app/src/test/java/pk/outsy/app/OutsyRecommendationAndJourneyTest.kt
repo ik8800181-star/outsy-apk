@@ -86,7 +86,8 @@ class OutsyRecommendationAndJourneyTest {
         composeRule.onNodeWithText("Evening Tape-Ball Cricket at Model Town Park").assertIsDisplayed()
 
         // Step 4: Navigate to Create tab and verify form renders
-        composeRule.onNodeWithTag("tab_create").performClick()
+        composeRule.onNodeWithTag("tab_play").performClick()
+        composeRule.onNodeWithText("Host an activity").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("create_list").performScrollToNode(hasTestTag("create_title_input"))
         composeRule.onNodeWithTag("create_title_input").assertIsDisplayed()

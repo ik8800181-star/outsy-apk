@@ -99,6 +99,7 @@ fun ActivityDetailScreen(
         return
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isHost = activity.hostId == state.currentUser.id
     val isJoined = activity.id in state.joinedActivityIds
     val isSaved = activity.id in state.savedActivityIds
@@ -289,12 +290,41 @@ fun ActivityDetailScreen(
                             }
                         }
                         Text(
-                            text = activity.description,
+                            text = activity.description.removePrefix("[Host approval] "),
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }
                 }
 
+                if (!activity.isCancelled) {
+                    FlowRow {
+                        val address = "${activity.venue}, ${activity.city}"
+                        TextButton(onClick = {
+                            val uri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(address))
+                            launchExternal(context, android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        }) { Text("Directions") }
+                        TextButton(onClick = {
+                            val info = (if (activity.isDemo) "Sample event · " else "") +
+                                "${activity.title} · ${activity.date} at ${activity.time} PKT\n$address · ${activity.costLabel}\nFind it in Outsy."
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, info)
+                            }
+                            launchExternal(context, android.content.Intent.createChooser(send, "Share activity"))
+                        }) { Text("Share") }
+                        val plans = pk.outsy.app.domain.recommendation.FreeTimePlans
+                        val start = plans.start(plans.eventDay(activity), activity.time)
+                        if (start != null && !activity.isDemo) TextButton(onClick = {
+                            launchExternal(context, android.content.Intent(android.content.Intent.ACTION_INSERT,
+                                android.provider.CalendarContract.Events.CONTENT_URI).apply {
+                                putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                                putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, start + activity.durationMinutes * 60000L)
+                                putExtra(android.provider.CalendarContract.Events.TITLE, activity.title)
+                                putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, address)
+                            })
+                        }) { Text("Calendar") }
+                    }
+                }
                 // Action Buttons
                 if (isHost) {
                     Button(
@@ -540,5 +570,12 @@ fun ActivityDetailScreen(
                 showReportDialog = false
             }
         )
+    }
+}
+
+private fun launchExternal(context: android.content.Context, intent: android.content.Intent) {
+    try { context.startActivity(intent) }
+    catch (_: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, "No compatible app installed.", android.widget.Toast.LENGTH_SHORT).show()
     }
 }

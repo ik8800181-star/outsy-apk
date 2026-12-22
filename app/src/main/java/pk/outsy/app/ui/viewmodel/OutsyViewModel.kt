@@ -60,7 +60,7 @@ import java.util.UUID
 data class OutsyUiState(
     val isLoading: Boolean = false,
     val session: UserSessionPrefs = UserSessionPrefs(),
-    val isSupabaseConfigured: Boolean = false,
+    val isAppwriteConfigured: Boolean = false,
     val currentUser: UserProfile = DemoSeedData.demoCurrentUser,
     val allProfiles: List<UserProfile> = emptyList(),
     val activities: List<OutsyActivity> = emptyList(),
@@ -202,7 +202,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         OutsyUiState(
             isLoading = local.isLoading,
             session = effectiveSession,
-            isSupabaseConfigured = repository.isAppwriteConfigured || repository.isSupabaseConfigured,
+            isAppwriteConfigured = repository.isAppwriteConfigured,
             currentUser = currentUser,
             allProfiles = core.profiles,
             activities = core.activities,
@@ -245,7 +245,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (repository.sessionPrefs.first().isDemoSession) repository.ensureDemoDataSeeded()
             if (repository.sessionPrefs.first().isLoggedIn) {
-                repository.syncFromSupabase()
+                repository.syncFromAppwrite()
 
                 _dayQuestState.value = repository.loadDayQuestState()
             }
@@ -412,7 +412,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             _localState.update { it.copy(isLoading = true, authError = null) }
             when (val res = repository.signIn(email.trim(), password)) {
                 is AuthResult.Success -> {
-                    repository.syncFromSupabase()
+                    repository.syncFromAppwrite()
 
                     refreshDayQuestState()
                     generateRecommendations()
@@ -438,7 +438,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
             _localState.update { it.copy(isLoading = true, authError = null) }
             when (val res = repository.register(name, username, PlaceSearch.clean(city), email.trim(), password)) {
                 is AuthResult.Success -> {
-                    repository.syncFromSupabase()
+                    repository.syncFromAppwrite()
 
                     refreshDayQuestState()
                     generateRecommendations()

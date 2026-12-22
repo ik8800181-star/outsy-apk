@@ -183,7 +183,7 @@ fun HomeScreen(
             }
         }
 
-        if (state.session.isDemoSession || !state.isSupabaseConfigured) {
+        if (state.session.isDemoSession || !state.isAppwriteConfigured) {
             item { DemoModeBanner() }
         }
 

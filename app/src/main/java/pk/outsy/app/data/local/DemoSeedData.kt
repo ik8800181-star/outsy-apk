@@ -13,7 +13,7 @@ import pk.outsy.app.domain.model.UserProfile
 
 /**
  * Clearly labeled demo dataset used ONLY when Outsy runs in local Demo Mode
- * (e.g., before Supabase credentials are configured). Every seeded activity has
+ * (e.g., before Appwrite credentials are configured). Every seeded activity has
  * [OutsyActivity.isDemo] = true so the UI never presents sample data as live events.
  */
 object DemoSeedData {

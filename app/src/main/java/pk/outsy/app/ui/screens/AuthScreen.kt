@@ -68,7 +68,7 @@ import pk.outsy.app.ui.theme.OutsyNavyDeep
 @Composable
 fun AuthScreen(
     isLoading: Boolean,
-    isSupabaseConfigured: Boolean,
+    isAppwriteConfigured: Boolean,
     authError: String?,
     onSignIn: (email: String, password: String) -> Unit,
     onRegister: (name: String, username: String, city: String, email: String, password: String) -> Unit,
@@ -238,7 +238,7 @@ fun AuthScreen(
                             if (selectedTab == 0) onSignIn(email, password)
                             else onRegister(name, username, city, email, password)
                         },
-                        enabled = !isLoading && isSupabaseConfigured,
+                        enabled = !isLoading && isAppwriteConfigured,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = OutsyNavy,
@@ -273,7 +273,7 @@ fun AuthScreen(
                             .testTag("auth_demo_button")
                     ) {
                         Text(
-                            text = if (isSupabaseConfigured) {
+                            text = if (isAppwriteConfigured) {
                                 "Try with sample activities"
                             } else {
                                 "Continue in Demo Mode (Sample Data)"
@@ -283,7 +283,7 @@ fun AuthScreen(
                     }
 
                     Text(
-                        text = if (isSupabaseConfigured) {
+                        text = if (isAppwriteConfigured) {
                             "Sign in to share events with other accounts. Demo activities stay on this phone."
                         } else {
                             "Online sign-in is unavailable in this build. You can explore sample activities offline."

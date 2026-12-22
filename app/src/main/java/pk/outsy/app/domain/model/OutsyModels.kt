@@ -224,5 +224,4 @@ data class DiscoverFilter(
 enum class BackendMode {
     DEMO_LOCAL,
     APPWRITE_LIVE,
-    SUPABASE_LIVE
 }

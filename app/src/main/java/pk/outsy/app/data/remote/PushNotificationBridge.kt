@@ -15,7 +15,7 @@ interface PushNotificationBridge {
 
 class DefaultPushNotificationBridge : PushNotificationBridge {
     override suspend fun registerDeviceToken(userId: String, fcmToken: String) {
-        // Ready for Supabase `profiles.fcm_token` or `device_tokens` sync when FCM is enabled.
+        // Requires a configured delivery service.
     }
 
     override fun mapPayloadToInAppNotification(payload: Map<String, String>): OutsyNotification {
