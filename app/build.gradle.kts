@@ -9,15 +9,20 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  namespace = "pk.outsy.app"
+  // Appwrite SDK 32 and current AndroidX transitive dependencies require API 37 to compile.
+  // Keep targetSdk unchanged to avoid opting into new runtime behavior as part of this migration.
+  compileSdk = 37
 
   defaultConfig {
-    applicationId = "com.aistudio.outsy.qkmztr"
+    applicationId = providers.gradleProperty("outsyApplicationId").orElse("com.aistudio.outsy.qkmztr").get()
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // Enable only in a staging build connected to a provisioned social function.
+    buildConfigField("boolean", "OUTSY_SOCIAL", (providers.gradleProperty("outsySocial").orNull == "true").toString())
+    buildConfigField("boolean", "OUTSY_ATTENDANCE", (providers.gradleProperty("outsyAttendance").orNull == "true").toString())
+    versionCode = 3
+    versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -29,7 +34,7 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
@@ -75,6 +80,9 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
+  ignoreList.add("APPWRITE_API_KEY")
+  ignoreList.add("APPWRITE_DATABASE_ID")
+  ignoreList.add("SUPABASE_.*")
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 
@@ -83,9 +91,10 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
-  implementation(platform(libs.androidx.compose.bom))
+  implementation(enforcedPlatform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
+  implementation("io.appwrite:sdk-for-android:32.0.0")
   implementation(libs.androidx.activity.compose)
   // implementation(libs.androidx.camera.camera2)
   // implementation(libs.androidx.camera.core)
@@ -106,7 +115,6 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
-  implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
@@ -121,18 +129,15 @@ dependencies {
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
-  implementation(libs.logging.interceptor)
-  implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
-  implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
-  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(enforcedPlatform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(libs.androidx.junit)
@@ -140,5 +145,30 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
-  "ksp"(libs.moshi.kotlin.codegen)
+}
+
+// Resolve Robolectric's Android SDKs with the same repository and cache as the
+// rest of the build. Avoid separate network requests from each test worker.
+// Match DefaultSdkProvider in Robolectric 4.16.1 (API 35 tests and API 36 resources).
+val robolectricSdks by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val robolectricResources by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val stageTestSdks by tasks.registering(Sync::class) {
+    into(layout.buildDirectory.dir("robolectric-sdks"))
+    from(robolectricSdks)
+    from(robolectricResources)
+}
+dependencies {
+    robolectricResources("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
+    robolectricSdks("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(stageTestSdks)
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdks").get().asFile.absolutePath)
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
