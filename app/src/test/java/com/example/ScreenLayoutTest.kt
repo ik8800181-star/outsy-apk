@@ -109,7 +109,7 @@ class ScreenLayoutTest {
                             "manage" -> ManageActivityScreen(hosted, s, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
                             "notifications" -> NotificationsScreen(s, {}, {}, {}, {})
                             "profile" -> ProfileScreen(s, {}, {}, {}, {}, { _, _, _, _, _, _, _, _ -> }, {}, {}, {}, { _, _ -> }, {})
-                            "coach" -> FreeTimeCoachContent(s)
+                            "coach" -> DayQuestScreen(s, {}, { _, _, _ -> }, { _, _ -> })
                             "friends" -> FriendsScreen(s, {}, {}, {}, { _, _ -> })
                             "login" -> AuthScreen(false, true, null, { _, _ -> }, { _, _, _, _, _ -> }, {}, {})
                             else -> Unit
@@ -123,8 +123,16 @@ class ScreenLayoutTest {
             ui.runOnIdle { page = name }
             ui.waitForIdle()
             if (name == "friends") ui.waitUntil(15000) { ui.onAllNodesWithTag("as_host_hamza").fetchSemanticsNodes().isNotEmpty() }
-            if (name == "coach") ui.waitUntil(15000) { ui.onAllNodesWithTag("coach_score").fetchSemanticsNodes().isNotEmpty() }
+            if (name == "coach") ui.waitUntil(15000) { ui.onAllNodesWithText("0 points").fetchSemanticsNodes().isNotEmpty() }
             capture(name)
+            if (name == "coach") {
+                ui.onNodeWithText("Skill challenges").performClick()
+                capture("skills")
+            }
+            if (name == "login") {
+                ui.onNodeWithTag("auth_tab_register").performClick()
+                capture("register")
+            }
         }
     }
 }
