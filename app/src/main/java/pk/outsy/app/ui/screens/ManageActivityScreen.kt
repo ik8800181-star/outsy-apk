@@ -75,7 +75,8 @@ fun ManageActivityScreen(
     var showCancelConfirm by remember { mutableStateOf(false) }
     val pendingRequests = state.joinRequests.filter {
         it.activityId == activity.id && it.status == JoinRequestStatus.PENDING
-    }
+    }.sortedBy { it.createdAtEpochMs }
+    val firstWaiting = pendingRequests.firstOrNull { it.note == "[Waitlist]" }
     val members = state.members.filter { it.activityId == activity.id }
 
     LazyColumn(
@@ -211,7 +212,7 @@ fun ManageActivityScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
-                                enabled = !activity.isCancelled && activity.spotsLeft > 0 && !pk.outsy.app.domain.recommendation.FreeTimePlans.past(activity),
+                                enabled = (req.note != "[Waitlist]" || req == firstWaiting) && !activity.isCancelled && activity.spotsLeft > 0 && !pk.outsy.app.domain.recommendation.FreeTimePlans.past(activity),
                                 onClick = { onResolveRequest(req, activity, true) },
                                 colors = ButtonDefaults.buttonColors(containerColor = OutsyEmerald),
                                 shape = RoundedCornerShape(12.dp),

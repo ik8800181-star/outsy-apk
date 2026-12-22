@@ -189,7 +189,11 @@ class OutsyRepository(
                 val roster = remoteMembers.groupBy { it.activityId }
                 val remoteActivities = listings.map { event ->
                     val ids = roster[event.id].orEmpty().map { it.userId }.filter { it.isNotBlank() }.toSet()
-                    if (event.hostId in ids) event.copy(currentParticipants = ids.size) else event
+                    when {
+                        event.isCancelled -> event.copy(currentParticipants = 0)
+                        event.hostId in ids -> event.copy(currentParticipants = ids.size)
+                        else -> event
+                    }
                 }
                 val remoteNotifications = appwriteData.listNotifications(session.currentUserId)
                 val blockedUsers = appwriteData.listBlockedUsers(session.currentUserId)
@@ -276,6 +280,7 @@ class OutsyRepository(
         withContext(Dispatchers.IO) {
             try {
                 val session = prefs.sessionPrefs.first()
+                check(session.isLoggedIn && session.currentUserId == activity.hostId) { "Only the host can publish changes." }
                 val finalActivity = activity.copy(
                     isDemo = session.isDemoSession || !isAppwriteConfigured
                 )
@@ -352,7 +357,8 @@ class OutsyRepository(
             attendance("cancel", activity.id)
             return@withContext
         }
-        val updated = activity.copy(isCancelled = true)
+        check(activity.hostId == prefs.sessionPrefs.first().currentUserId)
+        val updated = activity.copy(isCancelled = true, currentParticipants = 0)
         saveOrUpdateActivity(updated, isEdit = true).getOrThrow()
         persistNotification(OutsyNotification(
             id = "notif_${UUID.randomUUID().toString().take(8)}",
@@ -447,14 +453,17 @@ class OutsyRepository(
 
         suspend fun requestToJoin(activity: OutsyActivity, user: UserProfile, note: String) = withContext(Dispatchers.IO) {
         require(!activity.isCancelled) { "This activity has been cancelled." }
-        require(activity.spotsLeft > 0) { "This activity is full." }
         val session = prefs.sessionPrefs.first()
+        check(user.id == session.currentUserId && user.id != activity.hostId)
+        check(!pk.outsy.app.domain.recommendation.FreeTimePlans.past(activity))
+        check(dao.observeJoinRequests().first().none { it.activityId == activity.id &&
+            it.requesterId == user.id && it.statusName == "PENDING" }) { "You already have a pending request." }
         val req = JoinRequest(
             id = "req_${UUID.randomUUID().toString().take(8)}",
             activityId = activity.id, activityTitle = activity.title,
             requesterId = user.id, requesterName = user.name,
             requesterUsername = user.username, requesterAvatarUrl = user.avatarUrl,
-            note = note.trim(), status = JoinRequestStatus.PENDING
+            note = if (activity.spotsLeft == 0) "[Waitlist]" else note.trim(), status = JoinRequestStatus.PENDING
         )
         if (isAppwriteConfigured && !session.isDemoSession) {
             appwriteData.createJoinRequest(req, activity.hostId)
@@ -515,6 +524,8 @@ class OutsyRepository(
         accept: Boolean
     ) = withContext(Dispatchers.IO) {
         val session = prefs.sessionPrefs.first()
+        check(session.currentUserId == activity.hostId && request.activityId == activity.id &&
+            request.status == JoinRequestStatus.PENDING) { "Only the host can review a pending request." }
         if (pk.outsy.app.BuildConfig.OUTSY_ATTENDANCE && !session.isDemoSession) {
             attendance(if (accept) "approve" else "decline", activity.id, request.id)
             return@withContext
@@ -557,6 +568,7 @@ class OutsyRepository(
     }
 
         suspend fun removeParticipant(activity: OutsyActivity, memberUserId: String) = withContext(Dispatchers.IO) {
+        check(activity.hostId == prefs.sessionPrefs.first().currentUserId)
         if (memberUserId == activity.hostId) return@withContext
         val members = dao.observeMembers().first()
         if (members.none { it.activityId == activity.id && it.userId == memberUserId }) return@withContext

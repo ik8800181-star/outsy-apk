@@ -34,6 +34,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,16 @@ fun NotificationsScreen(
     onOpenActivity: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(60000); now = System.currentTimeMillis() }
+    }
+    val plans = pk.outsy.app.domain.recommendation.FreeTimePlans
+    val upcoming = state.visibleActivities.mapNotNull { event ->
+        if (event.isDemo || event.isCancelled || (event.id !in state.joinedActivityIds && event.hostId != state.currentUser.id)) return@mapNotNull null
+        val start = plans.start(plans.eventDay(event), event.time) ?: return@mapNotNull null
+        if (start <= now || start - now > 7200000L) null else event to start
+    }.sortedBy { it.second }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -80,7 +92,12 @@ fun NotificationsScreen(
             }
         }
 
-        if (state.notifications.isEmpty()) {
+        items(upcoming) { (event, start) ->
+            TextButton(onClick = { onOpenActivity(event.id) }) {
+                Text("Starts in ${(start - now + 59999) / 60000} min · ${event.title} · ${event.venue}")
+            }
+        }
+        if (state.notifications.isEmpty() && upcoming.isEmpty()) {
             item {
                 EmptyStateCard(
                     icon = Icons.Filled.NotificationsNone,

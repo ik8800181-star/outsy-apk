@@ -486,6 +486,11 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun refreshInForeground() {
+        if (uiState.value.session.isDemoSession || !uiState.value.session.isLoggedIn || _localState.value.isLoading) return
+        viewModelScope.launch { repository.syncFromAppwrite() }
+    }
+
     fun refreshListings() {
         if (_localState.value.isLoading || uiState.value.session.isDemoSession) return
         viewModelScope.launch {
@@ -559,7 +564,7 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 repository.requestToJoin(activity, uiState.value.currentUser, note)
-                _localState.update { it.copy(statusMessage = "Join request sent to ${activity.hostName}") }
+                _localState.update { it.copy(statusMessage = if (activity.spotsLeft == 0) "Waitlist request sent to ${activity.hostName}" else "Join request sent to ${activity.hostName}") }
             } catch (error: Exception) {
                 _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not send your join request.") }
             }

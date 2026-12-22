@@ -1,5 +1,6 @@
 package pk.outsy.app.navigation
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -126,6 +127,17 @@ fun OutsyApp(
         return
     }
 
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner, state.session.currentUserId, state.session.isDemoSession) {
+        if (!state.session.isDemoSession) {
+            owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(90_000)
+                    viewModel.refreshInForeground()
+                }
+            }
+        }
+    }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     // Show the planner during navigation restoration.

@@ -353,7 +353,7 @@ fun ActivityDetailScreen(
                                 .height(50.dp)
                                 .testTag("detail_leave_button")
                         ) {
-                            Text("Leave Activity", color = OutsyCoral, fontWeight = FontWeight.Bold)
+                            Text("Leave Activity", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                         }
                     } else if (hasPendingRequest) {
                         OutlinedButton(
@@ -363,12 +363,14 @@ fun ActivityDetailScreen(
                                 .fillMaxWidth()
                                 .height(50.dp)
                         ) {
-                            Text("Withdraw pending request")
+                            Text(if (state.joinRequests.any { it.activityId == activity.id && it.requesterId == state.currentUser.id &&
+                                it.note == "[Waitlist]" && it.status == pk.outsy.app.domain.model.JoinRequestStatus.PENDING }) "Leave waitlist" else "Withdraw pending request")
                         }
                     } else if (pk.outsy.app.domain.recommendation.FreeTimePlans.past(activity)) {
                         Text("This activity has ended.")
                     } else if (activity.spotsLeft == 0) {
-                        Text("All places are taken.", style = MaterialTheme.typography.titleMedium)
+                        Text("Full · the host reviews the waitlist when a place opens.")
+                        Button(onClick = { onRequestJoin(activity, "[Waitlist]") }) { Text("Join waitlist") }
                     } else {
                         val approval = activity.description.startsWith("[Host approval] ")
                         Text(if (approval) "Host approval required" else "Join instantly or ask the host first.",

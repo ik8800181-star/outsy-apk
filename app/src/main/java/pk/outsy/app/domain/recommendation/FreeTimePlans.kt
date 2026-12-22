@@ -34,6 +34,14 @@ object FreeTimePlans {
 
     fun matchesDate(activity: OutsyActivity, filter: String, now: Long = System.currentTimeMillis()): Boolean {
         if (filter == "Any Date") return true
+        if (filter == "Weekend") {
+            val calendar = Calendar.getInstance(zone).apply { timeInMillis = now }
+            val dayNumber = calendar.get(Calendar.DAY_OF_WEEK)
+            val untilSaturday = Calendar.SATURDAY - dayNumber
+            val event = eventDay(activity)
+            return if (dayNumber == Calendar.SUNDAY) event == day(0, now)
+                else event == day(untilSaturday, now) || event == day(untilSaturday + 1, now)
+        }
         if (activity.isDemo && activity.date.equals(filter, true)) return true
         val date = eventDay(activity)
         val epoch = parse(date, "yyyy-MM-dd") ?: return date.equals(filter, true)

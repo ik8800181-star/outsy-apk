@@ -31,11 +31,12 @@ class AppwriteDataService {
     private val db: TablesDB get() = AppwriteClientProvider.tablesDB
 
     // Read a stable sequence of pages before replacing any cached data.
-    private suspend fun allRows(table: String): List<io.appwrite.models.Row<Map<String, Any>>> {
+    private suspend fun allRows(table: String, filters: List<String> = emptyList()): List<io.appwrite.models.Row<Map<String, Any>>> {
         val rows = mutableListOf<io.appwrite.models.Row<Map<String, Any>>>()
         var cursor: String? = null
         do {
             val queries = mutableListOf(Query.orderAsc("\$id"), Query.limit(100))
+            queries.addAll(filters)
             cursor?.let { queries.add(Query.cursorAfter(it)) }
             val page = db.listRows(DATABASE_ID, table, queries).rows
             rows.addAll(page)
@@ -147,6 +148,8 @@ class AppwriteDataService {
             Permission.update(owner),
             Permission.delete(owner)
         )
+        val plans = pk.outsy.app.domain.recommendation.FreeTimePlans
+        val start = plans.start(plans.eventDay(activity), activity.time)
         val payload = mapOf(
             "creatorId" to activity.hostId,
             "hostId" to activity.hostId,
@@ -177,6 +180,8 @@ class AppwriteDataService {
             "isPopular" to activity.isPopular,
             "createdAt" to timestamp(activity.createdAtEpochMs),
             "updatedAt" to timestamp(System.currentTimeMillis())
+        ) + if (start == null) emptyMap() else mapOf(
+            "startsAt" to timestamp(start), "endsAt" to timestamp(start + activity.durationMinutes * 60000L)
         )
         if (isEdit) {
             db.updateRow(DATABASE_ID, ACTIVITIES, activity.id, payload)
@@ -306,7 +311,7 @@ class AppwriteDataService {
     }
 
     suspend fun listNotifications(userId: String): List<OutsyNotification> =
-        allRows(NOTIFICATIONS).mapNotNull { row ->
+        allRows(NOTIFICATIONS, listOf(Query.equal("userId", userId))).mapNotNull { row ->
             val d = row.data
             if (d["userId"] != userId || d["type"] == "INDEX") return@mapNotNull null
             val epoch = parseEpoch(d["createdAt"] as? String)
@@ -323,6 +328,7 @@ class AppwriteDataService {
         }
 
     suspend fun markNotificationRead(userId: String, id: String) {
+        check(db.getRow(DATABASE_ID, NOTIFICATIONS, id).data["userId"] == userId)
         db.updateRow(DATABASE_ID, NOTIFICATIONS, id, mapOf("isRead" to true))
     }
 

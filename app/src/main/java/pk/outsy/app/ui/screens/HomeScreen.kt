@@ -188,6 +188,19 @@ fun HomeScreen(
         }
 
         // Search bar shortcut
+        val upcoming = active.filter { it.hostId == state.currentUser.id || it.id in state.joinedActivityIds }
+            .sortedBy { pk.outsy.app.domain.recommendation.FreeTimePlans.start(
+                pk.outsy.app.domain.recommendation.FreeTimePlans.eventDay(it), it.time) ?: Long.MAX_VALUE }
+        if (upcoming.isNotEmpty()) item {
+            val next = upcoming.first()
+            androidx.compose.material3.Card(onClick = { onOpenActivity(next.id) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(if (next.isDemo) "Sample plan" else "Your next plan", style = MaterialTheme.typography.labelLarge)
+                    Text(next.title, style = MaterialTheme.typography.titleMedium)
+                    Text("${next.date} · ${next.time} · ${next.venue}")
+                }
+            }
+        }
         item { ImFreeHeroCard(onClick = onOpenImFree) }
 
         item {
@@ -228,9 +241,18 @@ fun HomeScreen(
         item {
             if (social) {
                 if (plans.isNotEmpty()) HorizontalActivitySection("Friends’ plans", plans.take(5), state.savedActivityIds, onOpenFriends, onOpenActivity, onToggleSave)
-                else Text("No upcoming plans from friends to show.")
+
                 androidx.compose.material3.OutlinedButton(onClick = onOpenFriends, modifier = Modifier.fillMaxWidth().testTag("home_friends")) { Text("Friends, scores & chat") }
-            } else Text("Friends’ plans are unavailable in this build.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        val sports = nearby.filter { it.category.group == ActivityGroup.SPORTS_FITNESS && it.spotsLeft > 0 }
+        if (sports.isNotEmpty()) item {
+            HorizontalActivitySection("Looking for players", sports.take(5), state.savedActivityIds,
+                { onSelectGroup(ActivityGroup.SPORTS_FITNESS) }, onOpenActivity, onToggleSave)
+        }
+        val weekend = nearby.filter { pk.outsy.app.domain.recommendation.FreeTimePlans.matchesDate(it, "Weekend") }
+        if (weekend.isNotEmpty()) item {
+            HorizontalActivitySection("This weekend", weekend.take(5), state.savedActivityIds, { onCity(city) }, onOpenActivity, onToggleSave)
         }
     }
 }

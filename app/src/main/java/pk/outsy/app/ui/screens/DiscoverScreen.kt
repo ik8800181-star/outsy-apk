@@ -100,7 +100,16 @@ fun DiscoverScreen(
     val count = listOf(filter.group != null || filter.category != null, filter.maxBudgetPkr != null,
         filter.skillLevel != null, filter.dateFilter != "Any Date", filter.environmentType != pk.outsy.app.domain.model.EnvironmentType.EITHER,
         !pk.outsy.app.domain.search.PlaceSearch.unrestricted(filter.city)).count { it }
-    val filtered = state.filteredDiscoverActivities
+    var order by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Soonest") }
+    val listings = state.filteredDiscoverActivities
+    val filtered = when (order) {
+        "Lowest cost" -> listings.sortedBy { it.estimatedCostPkr }
+        "Most joined" -> listings.sortedByDescending { it.currentParticipants }
+        else -> listings.sortedBy {
+            val plans = pk.outsy.app.domain.recommendation.FreeTimePlans
+            plans.start(plans.eventDay(it), it.time) ?: Long.MAX_VALUE
+        }
+    }
     val categoriesForDisplay = remember(filter.group) {
         if (filter.group == null) ActivityCategory.entries
         else ActivityCategory.entries.filter { it.group == filter.group }
@@ -279,6 +288,23 @@ fun DiscoverScreen(
                 }
             }
 
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("Soonest", "Lowest cost", "Most joined")) { label ->
+                        FilterChip(order == label, { order = label }, { Text(label) })
+                    }
+                    items(listOf("Today", "Tomorrow", "Weekend")) { day ->
+                        FilterChip(filter.dateFilter == day, {
+                            onUpdateFilter { it.copy(dateFilter = if (it.dateFilter == day) "Any Date" else day) }
+                        }, { Text(day) })
+                    }
+                    item {
+                        FilterChip(filter.maxBudgetPkr == 0, {
+                            onUpdateFilter { it.copy(maxBudgetPkr = if (it.maxBudgetPkr == 0) null else 0) }
+                        }, { Text("Free") })
+                    }
+                }
+            }
             if (filtered.isEmpty() && state.isLoading) { item { Text("Checking listings…") } } else if (filtered.isEmpty()) {
                 item {
                     EmptyStateCard(

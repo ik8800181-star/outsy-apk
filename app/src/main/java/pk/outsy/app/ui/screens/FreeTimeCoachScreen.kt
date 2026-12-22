@@ -91,6 +91,13 @@ fun FreeTimeCoachContent(state: OutsyUiState, quick: Boolean = false) {
                 Text(progress?.let { "${it.total} points" } ?: "—", color = Color.White,
                     style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("coach_score"))
                 if (progress != null) {
+                    val badge = when {
+                        progress.total >= 500 -> "Trailblazer"
+                        progress.total >= 100 -> "Explorer"
+                        progress.total > 0 -> "First steps"
+                        else -> null
+                    }
+                    if (badge != null) Text("Badge · $badge", color = OutsyLime)
                     val week = remember(day) { CoachHistory.recentDays() }
                     Text("${CoachHistory.points(records, listOf(day))} today   •   " +
                         "${CoachHistory.points(records, week)} in 7 days", color = Color.White)
