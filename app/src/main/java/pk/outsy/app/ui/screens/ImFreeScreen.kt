@@ -105,6 +105,21 @@ fun ImFreeScreen(
         }
     }
     val context = LocalContext.current
+    val defaults = remember(state.session.currentUserId, state.session.isDemoSession) {
+        context.getSharedPreferences("planner_${state.session.isDemoSession}_${state.session.currentUserId}", android.content.Context.MODE_PRIVATE)
+    }
+    LaunchedEffect(defaults) {
+        if (query == ImFreeQuery.eventSearchDefaults() && defaults.contains("budget")) {
+            onUpdateQuery { it.copy(
+                maxBudgetPkr = defaults.getInt("budget", Int.MAX_VALUE),
+                travelMinutes = defaults.getInt("travel", 0),
+                city = defaults.getString("city", "All Cities") ?: "All Cities",
+                socialPreference = SocialPreference.entries.firstOrNull { option ->
+                    option.name == defaults.getString("company", "")
+                } ?: SocialPreference.EITHER
+            ) }
+        }
+    }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -295,6 +310,17 @@ fun ImFreeScreen(
                         Text(if (advanced) "Hide preferences" else "Energy, group & setting")
                     }
                     if (advanced) {
+                    Row {
+                        androidx.compose.material3.TextButton(onClick = {
+                            defaults.edit().putInt("budget", query.maxBudgetPkr).putInt("travel", query.travelMinutes)
+                                .putString("city", query.city).putString("company", query.socialPreference.name).apply()
+                            android.widget.Toast.makeText(context, "Saved budget, travel, city and company on this phone", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text("Save defaults") }
+                        androidx.compose.material3.TextButton(onClick = {
+                            defaults.edit().clear().apply()
+                            onUpdateQuery { ImFreeQuery.eventSearchDefaults() }
+                        }) { Text("Forget defaults") }
+                    }
                     Text("Energy level (optional)", style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(

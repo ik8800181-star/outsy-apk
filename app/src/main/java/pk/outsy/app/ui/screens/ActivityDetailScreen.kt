@@ -481,6 +481,9 @@ fun ActivityDetailScreen(
                             )
                         }
 
+                        if (!activity.isCancelled && activityMembers.size < activity.currentParticipants) {
+                            Text("Showing ${activityMembers.size} of ${activity.currentParticipants} participants")
+                        }
                         if (activityMembers.isEmpty()) {
                             Text(
                                 text = "No participant names available.",

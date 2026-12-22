@@ -61,3 +61,24 @@ node --test functions/social/social.test.mjs functions/attendance/attendance.tes
 ```
 
 Keep server API keys and release signing credentials out of the Android project. See the [Appwrite setup guide](https://github.com/ik8800181-star/outsy-apk/blob/release/v1/docs/APPWRITE_DATABASE_SETUP.md) for backend configuration.
+
+## Android 1.1 testing notes
+
+The app opens on **I'm free**. Enter a budget and one-way travel minutes, then choose an end time or duration. Use **Play** to search games and equipment, enter overlapping schedules in Free Together or split a venue cost. The host button opens the three-step editor. Directions and sharing open the Android chooser. Calendar insertion is available for scheduled live activities.
+
+The Android namespace is `pk.outsy.app`. The default application ID remains compatible with the existing Appwrite platform. Register any new ID with Appwrite and other identity providers before building with `-PoutsyApplicationId=pk.outsy.app`. CI uses a temporary debug signing key. Do not distribute it as a stable update channel.
+
+### Live data contract
+
+| Records | Access and behavior |
+| --- | --- |
+| profiles / public_profiles | Owner account data and a separately published directory |
+| activities | Host, venue, PKR budget, Pakistan local schedule, UTC start/end and capacity |
+| outsy_activity_attendees | Per-event participants including the host |
+| join_requests | Requests and host-reviewed waitlist entries, oldest first |
+| notifications | User-specific activity updates. The in-app screen also shows upcoming plans within two hours |
+| outsy_social | Optional staging function for friends and messaging |
+
+See the [table definitions](scripts/setup-appwrite.cjs), [social setup](functions/social/README.md) and [attendance migration](migrations/attendance.md). The legacy Supabase schema is historical. Android only connects to Appwrite. Keep server setup credentials in a separate, ignored `.env.server` outside the Android project.
+
+The standard build uses host review for waitlists. Automatic promotion is staged in the attendance function for instant-join events. Keep server functions off until the staging schema, authenticated permissions, concurrent last-place handling and rollback have been validated. Background push delivery is not configured.

@@ -2,7 +2,7 @@
  * Outsy Appwrite TablesDB bootstrap.
  *
  * Safe to re-run: creates missing tables and columns, never deletes or overwrites data.
- * Run locally only. Never commit .env or expose APPWRITE_API_KEY.
+ * Run locally only. Never commit .env.server or expose APPWRITE_API_KEY.
  *
  * Requires Node.js 18+ and: npm install node-appwrite
  */
@@ -11,7 +11,7 @@ const path = require("node:path");
 const { Client, TablesDB, Storage, Query, Permission, Role } = require("node-appwrite");
 
 function loadEnvFile() {
-  const file = path.resolve(process.cwd(), ".env");
+  const file = path.resolve(process.cwd(), ".env.server");
   if (!fs.existsSync(file)) return;
   for (const raw of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
     const line = raw.trim();
@@ -33,7 +33,7 @@ const CONFIG = {
 };
 
 if (!CONFIG.apiKey) {
-  console.error("Missing APPWRITE_API_KEY. Put it in a local .env file; never commit or share it.");
+  console.error("Missing APPWRITE_API_KEY. Put it in a local .env.server file; never commit or share it.");
   process.exit(1);
 }
 

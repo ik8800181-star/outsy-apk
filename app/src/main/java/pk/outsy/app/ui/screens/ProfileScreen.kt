@@ -1,4 +1,5 @@
 package pk.outsy.app.ui.screens
+import kotlinx.coroutines.launch
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -236,6 +237,7 @@ fun ProfileScreen(
         // Settings & Safety Quick Panel
         item { androidx.compose.material3.TextButton(onClick = { settings = !settings }) { Text(if (settings) "Back to profile" else "Settings & privacy") } }
         if (settings) {
+        if (!state.session.isDemoSession) item { Column { ChangePasswordPanel() } }
         item {
             var policy by remember { mutableStateOf("") }
             FlowRow {
@@ -580,4 +582,42 @@ private fun StatMetric(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+@Composable
+private fun ChangePasswordPanel() {
+    var expanded by remember { mutableStateOf(false) }
+    var old by remember { mutableStateOf("") }
+    var replacement by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    TextButton(enabled = !busy, onClick = {
+        expanded = !expanded
+        old = ""; replacement = ""; message = ""
+    }) { Text(if (expanded) "Cancel password change" else "Change password") }
+    if (expanded) {
+        val mask = androidx.compose.ui.text.input.PasswordVisualTransformation()
+        OutlinedTextField(old, { old = it }, label = { Text("Current password") }, enabled = !busy,
+            singleLine = true, visualTransformation = mask)
+        OutlinedTextField(replacement, { replacement = it }, label = { Text("New password · 8+ characters") },
+            enabled = !busy, singleLine = true, visualTransformation = mask)
+        OutlinedButton(enabled = !busy && old.isNotBlank() && replacement.length >= 8 && old != replacement, onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    pk.outsy.app.data.remote.AppwriteClientProvider.account.updatePassword(password = replacement, oldPassword = old)
+                    message = "Password changed."
+                    expanded = false
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    message = "Check your current password and connection, then retry."
+                } finally {
+                    old = ""; replacement = ""; busy = false
+                }
+            }
+        }) { Text(if (busy) "Updating…" else "Update password") }
+    }
+    if (message.isNotEmpty()) Text(message)
 }

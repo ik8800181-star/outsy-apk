@@ -15,14 +15,14 @@ android {
   compileSdk = 37
 
   defaultConfig {
-    applicationId = "com.aistudio.outsy.qkmztr"
+    applicationId = providers.gradleProperty("outsyApplicationId").orElse("com.aistudio.outsy.qkmztr").get()
     minSdk = 24
     targetSdk = 36
     // Enable only in a staging build connected to a provisioned social function.
     buildConfigField("boolean", "OUTSY_SOCIAL", (providers.gradleProperty("outsySocial").orNull == "true").toString())
     buildConfigField("boolean", "OUTSY_ATTENDANCE", (providers.gradleProperty("outsyAttendance").orNull == "true").toString())
-    versionCode = 2
-    versionName = "1.0"
+    versionCode = 3
+    versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -80,6 +80,9 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
+  ignoreList.add("APPWRITE_API_KEY")
+  ignoreList.add("APPWRITE_DATABASE_ID")
+  ignoreList.add("SUPABASE_.*")
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 

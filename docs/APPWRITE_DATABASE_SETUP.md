@@ -32,9 +32,9 @@ npm init -y
 npm install node-appwrite
 ```
 
-Download the current `scripts/setup-appwrite.cjs` from the `migration/appwrite-backend` branch into this folder as `setup-appwrite.cjs`.
+Download the current `scripts/setup-appwrite.cjs` from the `release/v1` branch into this folder as `setup-appwrite.cjs`.
 
-Create a local file named `.env`:
+Create a local file named `.env.server`:
 
 ```dotenv
 APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1
@@ -43,7 +43,7 @@ APPWRITE_DATABASE_ID=6b1bff0100392814c7eb
 APPWRITE_API_KEY=PASTE_YOUR_SERVER_API_KEY_HERE
 ```
 
-Keep `.env` private. Do not upload it to GitHub, send it in chat, or put the API key in Android code.
+Keep `.env.server` private. Do not upload it to GitHub, send it in chat, or put the API key in Android code.
 
 Run:
 

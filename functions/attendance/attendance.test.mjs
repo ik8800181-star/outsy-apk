@@ -38,3 +38,25 @@ for (const [label,event,actor,action,blocks] of [
  await assert.rejects(change(tx,actor,{action,id:'game',request:action==='approve'?'ticket':undefined,peer:'guest'},Date.UTC(2026,0,1)))
  assert.equal(writes,0)
 })
+
+test('oldest eligible waitlisted player receives a released place and private alert',async()=>{
+ const promoted=[], alerts=[]
+ const tx={
+  get:async t=>t==='activities'?{...match,participantCount:2}:{blockedUsersJson:'[]'},
+  list:async t=>t==='join_requests'?['b','a'].map(x=>({$id:x,$createdAt:x,requesterId:x,
+    message:'[Waitlist]',status:'PENDING',creatorId:'host'})):[],
+  remove:async()=>{}, add:async(t,i,row)=>promoted.push(row.userId), patch:async()=>{},
+  notify:async data=>alerts.push(data.userId)
+ }
+ assert.equal(await change(tx,'guest',{id:'game',action:'leave'},0),2)
+ assert.deepEqual(promoted,['a'])
+ assert.deepEqual(alerts,['a'])
+})
+test('cancellation clears active count and informs every member',async()=>{
+ const recipients=[]
+ const tx={get:async()=>match,list:async()=>[{userId:'one'},{userId:'two'}],
+  patch:async(t,i,data)=>assert.equal(data.participantCount,0),
+  notify:async n=>recipients.push(n.userId)}
+ assert.equal(await change(tx,'host',{id:'game',action:'cancel'}),0)
+ assert.deepEqual(recipients,['one','two'])
+})

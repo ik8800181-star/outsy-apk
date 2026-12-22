@@ -549,24 +549,32 @@ class OutsyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val pendingActions = mutableSetOf<String>()
+
     fun joinActivityInstant(activity: OutsyActivity) {
+        if (!pendingActions.add(activity.id)) return
         viewModelScope.launch {
             try {
                 repository.joinActivityInstant(activity, uiState.value.currentUser)
                 _localState.update { it.copy(statusMessage = "You joined ${activity.title}!") }
             } catch (error: Exception) {
                 _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not join this activity.") }
+            } finally {
+                pendingActions.remove(activity.id)
             }
         }
     }
 
     fun requestToJoin(activity: OutsyActivity, note: String) {
+        if (!pendingActions.add(activity.id)) return
         viewModelScope.launch {
             try {
                 repository.requestToJoin(activity, uiState.value.currentUser, note)
                 _localState.update { it.copy(statusMessage = if (activity.spotsLeft == 0) "Waitlist request sent to ${activity.hostName}" else "Join request sent to ${activity.hostName}") }
             } catch (error: Exception) {
                 _localState.update { it.copy(statusMessage = error.localizedMessage ?: "Could not send your join request.") }
+            } finally {
+                pendingActions.remove(activity.id)
             }
         }
     }

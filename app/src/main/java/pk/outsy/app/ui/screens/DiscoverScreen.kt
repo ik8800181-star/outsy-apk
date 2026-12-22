@@ -97,6 +97,7 @@ fun DiscoverScreen(
     val filter = state.discoverFilter
     var draft by remember { mutableStateOf(filter) }
     val contextForMap = androidx.compose.ui.platform.LocalContext.current
+    val history = remember(state.currentUser.id) { androidx.compose.runtime.mutableStateListOf<String>() }
     val count = listOf(filter.group != null || filter.category != null, filter.maxBudgetPkr != null,
         filter.skillLevel != null, filter.dateFilter != "Any Date", filter.environmentType != pk.outsy.app.domain.model.EnvironmentType.EITHER,
         !pk.outsy.app.domain.search.PlaceSearch.unrestricted(filter.city)).count { it }
@@ -176,6 +177,16 @@ fun DiscoverScreen(
                             current.copy(query = q)
                         }
                     },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                        val term = filter.query.trim()
+                        if (term.isNotEmpty()) {
+                            history.remove(term)
+                            history.add(0, term)
+                            if (history.size > 5) history.removeAt(history.lastIndex)
+                        }
+                        defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Search)
+                    }),
                     placeholder = { Text("Search activities, hosts or places") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
@@ -260,6 +271,14 @@ fun DiscoverScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (history.isNotEmpty() && filter.query.isBlank()) item {
+                LazyRow {
+                    item { TextButton(onClick = { history.clear() }) { Text("Clear recent") } }
+                    items(history.toList()) { term ->
+                        TextButton(onClick = { onUpdateFilter { it.copy(query = term) } }) { Text(term) }
+                    }
+                }
+            }
             if (state.session.isDemoSession || !state.isAppwriteConfigured) {
                 item { DemoModeBanner() }
             }

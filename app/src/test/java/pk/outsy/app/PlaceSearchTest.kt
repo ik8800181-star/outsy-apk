@@ -18,6 +18,7 @@ class PlaceSearchTest {
         assertFalse(eligible("Nowshera"))
         assertEquals(listOf("Peshawar"), PlaceSearch.suggestions(listOf("Peshawar", " peshawar ", "Lahore"), "pesh"))
         assertTrue(PlaceSearch.matches("نوشہرہ", "", "نوشہرہ"))
+        assertEquals(listOf("Peshawar"), PlaceSearch.suggestions(listOf("Peshawar", "Lahore"), "Peshawr"))
     }
 
     @Test fun calendarFiltersFollowActualDayInsteadOfReusingYesterday() {
@@ -25,6 +26,8 @@ class PlaceSearchTest {
         val event = DemoSeedData.demoActivities.first().copy(date = "2026-12-18", isDemo = false)
         assertTrue(FreeTimePlans.matchesDate(event, "Tomorrow", now))
         assertTrue(FreeTimePlans.matchesDate(event, "Friday", now))
+        assertFalse(FreeTimePlans.matchesDate(event, "Weekend", now))
+        assertTrue(FreeTimePlans.matchesDate(event.copy(date = "2026-12-19"), "Weekend", now))
         assertFalse(FreeTimePlans.matchesDate(event.copy(date = "Today", createdAtEpochMs = now - 86400000), "Today", now))
     }
 }
